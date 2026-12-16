@@ -81,6 +81,32 @@ export interface UserProfileDoc {
   updatedAt?: Timestamp;
 }
 
+export interface ClientSession {
+  uid: string;
+  displayName: string;
+  email: string;
+  phone: string;
+  shippingAddress: string;
+  ringSize: string;
+  mobileVerified: boolean;
+  emailVerified: boolean;
+  authProvider: 'google' | 'email';
+  createdAtIso: string;
+}
+
+interface StoredRegisteredUser {
+  uid: string;
+  displayName: string;
+  email: string;
+  phone: string;
+  password: string;
+  shippingAddress: string;
+  ringSize: string;
+  mobileVerified: boolean;
+  emailVerified: boolean;
+  createdAtIso: string;
+}
+
 export interface WishlistDoc {
   id: string;
   userId: string;
@@ -119,6 +145,13 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled';
 
+export interface TrackingEvent {
+  status: OrderStatus;
+  title: string;
+  location: string;
+  timestampIso: string;
+}
+
 export interface OrderItemSummary {
   title: string;
   subtitle: string;
@@ -144,6 +177,29 @@ export interface OrderDoc {
   notes: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+  // Enriched client-side tracking & receipt fields
+  trackingNumber?: string;
+  paymentRef?: string;
+  paymentDisplayLabel?: string;
+  deliveryMethod?: string;
+  discountAmount?: number;
+  promoCode?: string;
+  createdAtIso?: string;
+  verifiedPhone?: boolean;
+  trackingEvents?: TrackingEvent[];
+}
+
+interface OrderTrackingMeta {
+  trackingNumber: string;
+  paymentRef: string;
+  paymentDisplayLabel: string;
+  deliveryMethod: string;
+  discountAmount: number;
+  promoCode: string;
+  createdAtIso: string;
+  verifiedPhone: boolean;
+  statusOverride?: OrderStatus;
+  trackingEvents: TrackingEvent[];
 }
 
 export type ConsultationStatus = 'requested' | 'scheduled' | 'completed' | 'cancelled';
@@ -174,8 +230,44 @@ export interface ConsultationDoc {
   updatedAt?: Timestamp;
 }
 
+export const TRACKING_STAGE_SEQUENCE: OrderStatus[] = [
+  'confirmed',
+  'certified',
+  'crafting',
+  'shipped',
+  'delivered',
+];
+
+const TRACKING_STAGE_EVENT_META: Record<OrderStatus, { title: string; location: string }> = {
+  confirmed: {
+    title: 'Order Placed & Payment Verified',
+    location: 'Gemstone Fifth Avenue Vault, New York',
+  },
+  certified: {
+    title: 'Gemological Certificate & Laser Seal Verified (GIA / AGL)',
+    location: 'Gemstone Grading Laboratory, New York',
+  },
+  crafting: {
+    title: 'Master Goldsmith Setting, Prong Inspection & Final Polish',
+    location: 'Gemstone High Jewelry Atelier, New York',
+  },
+  shipped: {
+    title: 'Dispatched via Insured Armored FedEx Priority Courier',
+    location: 'FedEx Priority Vault Hub — In Transit',
+  },
+  delivered: {
+    title: 'Delivered & Signed by Recipient',
+    location: 'Customer Destination Address',
+  },
+  cancelled: {
+    title: 'Order Cancelled',
+    location: 'Gemstone Client Concierge',
+  },
+};
+
 interface StoreContextValue {
   user: User | null;
+  activeAccount: ClientSession | null;
   authReady: boolean;
   isAdmin: boolean;
   profile: UserProfileDoc | null;
@@ -194,6 +286,17 @@ interface StoreContextValue {
   toast: string | null;
   showToast: (msg: string) => void;
   signInWithGoogle: () => Promise<User | null>;
+  signUpWithEmail: (input: {
+    fullName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) => { ok: boolean; error?: string; account?: ClientSession };
+  signInWithEmail: (input: {
+    email: string;
+    password: string;
+  }) => { ok: boolean; error?: string; account?: ClientSession };
+  markAccountVerified: (input: { phone: string; email?: string }) => Promise<void>;
   signOutUser: () => Promise<void>;
   updateProfileDetails: (updates: {
     displayName: string;
@@ -213,7 +316,7 @@ interface StoreContextValue {
     engraving: string;
   }) => Promise<SavedDesignDoc | null>;
   deleteSavedDesign: (designId: string) => Promise<void>;
-  addToCart: (item: CartItem) => void;
+  addToCart: (item: CartItem, openDrawer?: boolean) => void;
   updateCartQuantity: (cartKey: string, delta: number) => void;
   removeFromCart: (cartKey: string) => void;
   clearCart: () => void;
@@ -222,9 +325,15 @@ interface StoreContextValue {
     customerEmail: string;
     customerPhone: string;
     shippingAddress: string;
-    paymentMethod: 'card' | 'wire' | 'cod';
+    paymentMethod: 'card' | 'upi' | 'wire' | 'cod';
+    paymentDisplayLabel?: string;
+    deliveryMethod?: string;
+    discountAmount?: number;
+    promoCode?: string;
     notes: string;
   }) => Promise<OrderDoc | null>;
+  advanceOrderTrackingStep: (orderId: string) => Promise<OrderStatus | null>;
+  findOrderByQuery: (queryText: string) => OrderDoc | undefined;
   bookConsultation: (input: {
     clientName: string;
     clientEmail: string;
@@ -250,6 +359,12 @@ interface StoreContextValue {
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 const CART_STORAGE_KEY = 'gemstone_atelier_cart_v1';
+const REGISTERED_USERS_KEY = 'gemstone_registered_users_v1';
+const CLIENT_SESSION_KEY = 'gemstone_client_session_v1';
+const LOCAL_ORDERS_KEY = 'gemstone_client_orders_v1';
+const ORDER_TRACKING_META_KEY = 'gemstone_order_tracking_meta_v1';
+const VERIFIED_PHONES_KEY = 'gemstone_verified_phones_v1';
+const LOCAL_CONSULTATIONS_KEY = 'gemstone_client_consultations_v1';
 
 function sanitizeId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
@@ -261,19 +376,82 @@ function makeDocId(prefix: string): string {
   return sanitizeId(`${prefix}_${Date.now()}_${rand}`);
 }
 
+function readStorageJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorageJson(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage write quota errors
+  }
+}
+
+function buildDefaultTrackingNumber(orderId: string): string {
+  let hash = 0;
+  for (let i = 0; i < orderId.length; i++) {
+    hash = (hash * 31 + orderId.charCodeAt(i)) % 900000;
+  }
+  return `FDX-INS-${String(100000 + Math.abs(hash)).slice(0, 6)}`;
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<UserProfileDoc | null>(null);
   const [wishlist, setWishlist] = useState<WishlistDoc[]>([]);
   const [savedDesigns, setSavedDesigns] = useState<SavedDesignDoc[]>([]);
-  const [orders, setOrders] = useState<OrderDoc[]>([]);
-  const [consultations, setConsultations] = useState<ConsultationDoc[]>([]);
+  const [firestoreOrders, setFirestoreOrders] = useState<OrderDoc[]>([]);
+  const [firestoreConsultations, setFirestoreConsultations] = useState<ConsultationDoc[]>([]);
   const [adminOrders, setAdminOrders] = useState<OrderDoc[]>([]);
   const [adminConsultations, setAdminConsultations] = useState<ConsultationDoc[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [toast, setToast] = useState<string | null>(null);
+
+  // Client-side email/mobile session & persisted local orders/tracking for effortless end-to-end checkout testing
+  const [clientSession, setClientSession] = useState<ClientSession | null>(() =>
+    readStorageJson<ClientSession | null>(CLIENT_SESSION_KEY, null)
+  );
+  const [localOrders, setLocalOrders] = useState<OrderDoc[]>(() =>
+    readStorageJson<OrderDoc[]>(LOCAL_ORDERS_KEY, [])
+  );
+  const [localConsultations, setLocalConsultations] = useState<ConsultationDoc[]>(() =>
+    readStorageJson<ConsultationDoc[]>(LOCAL_CONSULTATIONS_KEY, [])
+  );
+  const [trackingMetaMap, setTrackingMetaMap] = useState<Record<string, OrderTrackingMeta>>(() =>
+    readStorageJson<Record<string, OrderTrackingMeta>>(ORDER_TRACKING_META_KEY, {})
+  );
+  const [verifiedPhonesMap, setVerifiedPhonesMap] = useState<Record<string, string>>(() =>
+    readStorageJson<Record<string, string>>(VERIFIED_PHONES_KEY, {})
+  );
+
+  useEffect(() => {
+    writeStorageJson(CLIENT_SESSION_KEY, clientSession);
+  }, [clientSession]);
+
+  useEffect(() => {
+    writeStorageJson(LOCAL_ORDERS_KEY, localOrders);
+  }, [localOrders]);
+
+  useEffect(() => {
+    writeStorageJson(LOCAL_CONSULTATIONS_KEY, localConsultations);
+  }, [localConsultations]);
+
+  useEffect(() => {
+    writeStorageJson(ORDER_TRACKING_META_KEY, trackingMetaMap);
+  }, [trackingMetaMap]);
+
+  useEffect(() => {
+    writeStorageJson(VERIFIED_PHONES_KEY, verifiedPhonesMap);
+  }, [verifiedPhonesMap]);
 
   const formatPrice = useCallback(
     (usdAmount: number) => {
@@ -285,24 +463,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const saved = window.localStorage.getItem(CART_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignore storage read issues
-    }
-    return [];
+    const saved = readStorageJson<CartItem[]>(CART_STORAGE_KEY, []);
+    return Array.isArray(saved) ? saved : [];
   });
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    } catch {
-      // Ignore storage write issues
-    }
+    writeStorageJson(CART_STORAGE_KEY, cart);
   }, [cart]);
 
   const showToast = useCallback((msg: string) => {
@@ -319,6 +485,111 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => Boolean(user?.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL),
     [user]
   );
+
+  // Unified signed-in account (Firebase Google OR Email/Mobile session)
+  const activeAccount = useMemo<ClientSession | null>(() => {
+    if (user) {
+      const verifiedPhone = verifiedPhonesMap[user.uid] || '';
+      const resolvedPhone = profile?.phone || verifiedPhone || '';
+      return {
+        uid: user.uid,
+        displayName: profile?.displayName || user.displayName || user.email?.split('@')[0] || 'Client',
+        email: profile?.email || user.email || '',
+        phone: resolvedPhone,
+        shippingAddress: profile?.shippingAddress || '',
+        ringSize: profile?.ringSize || '6',
+        mobileVerified: Boolean(verifiedPhonesMap[user.uid]),
+        emailVerified: Boolean(user.emailVerified),
+        authProvider: 'google',
+        createdAtIso: new Date().toISOString(),
+      };
+    }
+    if (clientSession) {
+      return {
+        ...clientSession,
+        mobileVerified:
+          clientSession.mobileVerified || Boolean(verifiedPhonesMap[clientSession.uid]),
+      };
+    }
+    return null;
+  }, [user, profile, clientSession, verifiedPhonesMap]);
+
+  // Unified customer orders: merge Firestore orders + persisted local test orders + tracking metadata
+  const orders = useMemo<OrderDoc[]>(() => {
+    const map = new Map<string, OrderDoc>();
+
+    const enrichOrder = (ord: OrderDoc): OrderDoc => {
+      const meta = trackingMetaMap[ord.id];
+      const resolvedStatus = meta?.statusOverride ?? ord.status;
+      const resolvedIso =
+        meta?.createdAtIso ||
+        ord.createdAtIso ||
+        (ord.createdAt && typeof ord.createdAt.toDate === 'function'
+          ? ord.createdAt.toDate().toISOString()
+          : new Date().toISOString());
+      return {
+        ...ord,
+        status: resolvedStatus,
+        trackingNumber: meta?.trackingNumber || ord.trackingNumber || buildDefaultTrackingNumber(ord.id),
+        paymentRef: meta?.paymentRef || ord.paymentRef || `PAY-${ord.orderNumber.replace(/[^A-Z0-9]/g, '')}`,
+        paymentDisplayLabel:
+          meta?.paymentDisplayLabel ||
+          ord.paymentDisplayLabel ||
+          (ord.paymentMethod === 'card'
+            ? 'Credit / Debit Card'
+            : ord.paymentMethod === 'wire'
+              ? 'Bank Wire Transfer'
+              : 'Cash on Delivery'),
+        deliveryMethod:
+          meta?.deliveryMethod || ord.deliveryMethod || 'Complimentary Insured FedEx Priority',
+        discountAmount: meta?.discountAmount ?? ord.discountAmount ?? 0,
+        promoCode: meta?.promoCode || ord.promoCode || '',
+        createdAtIso: resolvedIso,
+        verifiedPhone: meta?.verifiedPhone ?? ord.verifiedPhone ?? true,
+        trackingEvents:
+          meta?.trackingEvents ||
+          ord.trackingEvents || [
+            {
+              status: 'confirmed',
+              title: TRACKING_STAGE_EVENT_META.confirmed.title,
+              location: TRACKING_STAGE_EVENT_META.confirmed.location,
+              timestampIso: resolvedIso,
+            },
+          ],
+      };
+    };
+
+    firestoreOrders.forEach((o) => {
+      map.set(o.id, enrichOrder(o));
+    });
+
+    localOrders.forEach((o) => {
+      if (!map.has(o.id)) {
+        const belongsToCurrent =
+          !activeAccount ||
+          o.userId === activeAccount.uid ||
+          o.customerEmail.toLowerCase() === activeAccount.email.toLowerCase();
+        if (belongsToCurrent) {
+          map.set(o.id, enrichOrder(o));
+        }
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+      const ta = a.createdAtIso ? new Date(a.createdAtIso).getTime() : 0;
+      const tb = b.createdAtIso ? new Date(b.createdAtIso).getTime() : 0;
+      return tb - ta;
+    });
+  }, [firestoreOrders, localOrders, trackingMetaMap, activeAccount]);
+
+  const consultations = useMemo<ConsultationDoc[]>(() => {
+    const map = new Map<string, ConsultationDoc>();
+    firestoreConsultations.forEach((c) => map.set(c.id, c));
+    localConsultations.forEach((c) => {
+      if (!map.has(c.id)) map.set(c.id, c);
+    });
+    return Array.from(map.values());
+  }, [firestoreConsultations, localConsultations]);
 
   const ensureUserProfile = useCallback(async (u: User) => {
     const profilePath = `users/${u.uid}`;
@@ -358,8 +629,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setProfile(null);
         setWishlist([]);
         setSavedDesigns([]);
-        setOrders([]);
-        setConsultations([]);
+        setFirestoreOrders([]);
+        setFirestoreConsultations([]);
         setAdminOrders([]);
         setAdminConsultations([]);
       }
@@ -421,7 +692,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const unsubOrders = onSnapshot(
       ordersQ,
       (snap) => {
-        setOrders(snap.docs.map((d) => d.data() as OrderDoc));
+        setFirestoreOrders(snap.docs.map((d) => d.data() as OrderDoc));
       },
       (err) => handleFirestoreError(err, OperationType.LIST, 'orders')
     );
@@ -435,7 +706,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const unsubConsults = onSnapshot(
       consultQ,
       (snap) => {
-        setConsultations(snap.docs.map((d) => d.data() as ConsultationDoc));
+        setFirestoreConsultations(snap.docs.map((d) => d.data() as ConsultationDoc));
       },
       (err) => handleFirestoreError(err, OperationType.LIST, 'consultations')
     );
@@ -473,17 +744,205 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await signInWithPopup(auth, googleProvider);
       await ensureUserProfile(res.user);
+      setClientSession(null);
       showToast(`Welcome, ${res.user.displayName || 'Client'}`);
       return res.user;
     } catch (err) {
       console.error('Sign in failed:', err);
-      showToast('Sign-in was cancelled or blocked by popup settings.');
+      showToast('Google popup was blocked — you can also Sign In or Sign Up with Email & Mobile.');
       return null;
     }
   }, [ensureUserProfile, showToast]);
 
+  const signUpWithEmail = useCallback(
+    (input: { fullName: string; email: string; phone: string; password: string }) => {
+      const normalizedEmail = input.email.trim().toLowerCase();
+      const fullName = input.fullName.trim();
+      const phone = input.phone.trim();
+      const password = input.password.trim();
+
+      if (fullName.length < 2) {
+        return { ok: false, error: 'Please enter your full name.' };
+      }
+      if (!normalizedEmail.includes('@') || !normalizedEmail.includes('.')) {
+        return { ok: false, error: 'Please enter a valid email address.' };
+      }
+      if (phone.length < 6) {
+        return { ok: false, error: 'Please enter a valid mobile number.' };
+      }
+      if (password.length < 4) {
+        return { ok: false, error: 'Please choose a password (at least 4 characters).' };
+      }
+
+      const existingUsers = readStorageJson<StoredRegisteredUser[]>(REGISTERED_USERS_KEY, []);
+      const existingMatch = existingUsers.find((u) => u.email === normalizedEmail);
+      if (existingMatch) {
+        return {
+          ok: false,
+          error: 'An account with this email already exists. Please switch to Sign In.',
+        };
+      }
+
+      const newUser: StoredRegisteredUser = {
+        uid: makeDocId('client'),
+        displayName: fullName.slice(0, 100),
+        email: normalizedEmail.slice(0, 160),
+        phone: phone.slice(0, 30),
+        password,
+        shippingAddress: '',
+        ringSize: '6',
+        mobileVerified: false,
+        emailVerified: true,
+        createdAtIso: new Date().toISOString(),
+      };
+
+      writeStorageJson(REGISTERED_USERS_KEY, [newUser, ...existingUsers]);
+
+      const session: ClientSession = {
+        uid: newUser.uid,
+        displayName: newUser.displayName,
+        email: newUser.email,
+        phone: newUser.phone,
+        shippingAddress: newUser.shippingAddress,
+        ringSize: newUser.ringSize,
+        mobileVerified: false,
+        emailVerified: true,
+        authProvider: 'email',
+        createdAtIso: newUser.createdAtIso,
+      };
+      setClientSession(session);
+      showToast(`Account created for ${session.displayName}. Please verify your mobile OTP.`);
+      return { ok: true, account: session };
+    },
+    [showToast]
+  );
+
+  const signInWithEmail = useCallback(
+    (input: { email: string; password: string }) => {
+      const normalizedEmail = input.email.trim().toLowerCase();
+      const password = input.password.trim();
+
+      if (!normalizedEmail.includes('@')) {
+        return { ok: false, error: 'Please enter a valid email address.' };
+      }
+      if (password.length < 4) {
+        return { ok: false, error: 'Please enter your password.' };
+      }
+
+      const existingUsers = readStorageJson<StoredRegisteredUser[]>(REGISTERED_USERS_KEY, []);
+      const found = existingUsers.find((u) => u.email === normalizedEmail);
+
+      if (!found) {
+        // Helpful smooth test experience: auto-create demo account if signing in with the quick test email
+        if (normalizedEmail === 'test@gemstone.com') {
+          const demoUser: StoredRegisteredUser = {
+            uid: 'client_demo_test_01',
+            displayName: 'Aarav Mehta (Test Client)',
+            email: 'test@gemstone.com',
+            phone: '+1 (212) 555-0198',
+            password,
+            shippingAddress: '742 Fifth Avenue, Suite 14B, New York, NY 10019, USA',
+            ringSize: '6.5',
+            mobileVerified: false,
+            emailVerified: true,
+            createdAtIso: new Date().toISOString(),
+          };
+          writeStorageJson(REGISTERED_USERS_KEY, [demoUser, ...existingUsers]);
+          const session: ClientSession = {
+            uid: demoUser.uid,
+            displayName: demoUser.displayName,
+            email: demoUser.email,
+            phone: demoUser.phone,
+            shippingAddress: demoUser.shippingAddress,
+            ringSize: demoUser.ringSize,
+            mobileVerified: false,
+            emailVerified: true,
+            authProvider: 'email',
+            createdAtIso: demoUser.createdAtIso,
+          };
+          setClientSession(session);
+          showToast(`Signed in as ${session.displayName}.`);
+          return { ok: true, account: session };
+        }
+        return {
+          ok: false,
+          error: 'No account found with this email. Click "Create Account (Sign Up)" to register.',
+        };
+      }
+
+      if (found.password !== password) {
+        return { ok: false, error: 'Incorrect password. Please try again.' };
+      }
+
+      const session: ClientSession = {
+        uid: found.uid,
+        displayName: found.displayName,
+        email: found.email,
+        phone: found.phone,
+        shippingAddress: found.shippingAddress,
+        ringSize: found.ringSize,
+        mobileVerified: found.mobileVerified || Boolean(verifiedPhonesMap[found.uid]),
+        emailVerified: found.emailVerified,
+        authProvider: 'email',
+        createdAtIso: found.createdAtIso,
+      };
+      setClientSession(session);
+      showToast(`Welcome back, ${session.displayName}`);
+      return { ok: true, account: session };
+    },
+    [showToast, verifiedPhonesMap]
+  );
+
+  const markAccountVerified = useCallback(
+    async (input: { phone: string; email?: string }) => {
+      const cleanPhone = input.phone.trim().slice(0, 30);
+      const targetUid = auth.currentUser?.uid || clientSession?.uid;
+
+      if (targetUid) {
+        setVerifiedPhonesMap((prev) => ({ ...prev, [targetUid]: cleanPhone }));
+      }
+
+      if (auth.currentUser) {
+        try {
+          await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+            phone: cleanPhone,
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          // Ignore if profile not yet writable
+        }
+      }
+
+      if (clientSession) {
+        const updatedSession: ClientSession = {
+          ...clientSession,
+          phone: cleanPhone || clientSession.phone,
+          mobileVerified: true,
+          emailVerified: true,
+        };
+        setClientSession(updatedSession);
+
+        const existingUsers = readStorageJson<StoredRegisteredUser[]>(REGISTERED_USERS_KEY, []);
+        writeStorageJson(
+          REGISTERED_USERS_KEY,
+          existingUsers.map((u) =>
+            u.uid === clientSession.uid
+              ? { ...u, phone: updatedSession.phone, mobileVerified: true, emailVerified: true }
+              : u
+          )
+        );
+      }
+
+      showToast('Mobile number & account verified successfully!');
+    },
+    [clientSession, showToast]
+  );
+
   const signOutUser = useCallback(async () => {
-    await signOut(auth);
+    if (auth.currentUser) {
+      await signOut(auth);
+    }
+    setClientSession(null);
     showToast('Signed out of your Gemstone account.');
   }, [showToast]);
 
@@ -494,23 +953,57 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       shippingAddress: string;
       ringSize: string;
     }) => {
-      if (!auth.currentUser) return;
-      const currentUid = auth.currentUser.uid;
-      const path = `users/${currentUid}`;
-      try {
-        await updateDoc(doc(db, 'users', currentUid), {
-          displayName: updates.displayName.trim().slice(0, 100) || 'Client',
-          phone: updates.phone.trim().slice(0, 30),
-          shippingAddress: updates.shippingAddress.trim().slice(0, 300),
-          ringSize: updates.ringSize.trim().slice(0, 10),
-          updatedAt: serverTimestamp(),
-        });
+      const cleanName = updates.displayName.trim().slice(0, 100) || 'Client';
+      const cleanPhone = updates.phone.trim().slice(0, 30);
+      const cleanAddress = updates.shippingAddress.trim().slice(0, 300);
+      const cleanSize = updates.ringSize.trim().slice(0, 10) || '6';
+
+      if (auth.currentUser) {
+        const currentUid = auth.currentUser.uid;
+        const path = `users/${currentUid}`;
+        try {
+          await updateDoc(doc(db, 'users', currentUid), {
+            displayName: cleanName,
+            phone: cleanPhone,
+            shippingAddress: cleanAddress,
+            ringSize: cleanSize,
+            updatedAt: serverTimestamp(),
+          });
+          showToast('Account profile saved.');
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, path);
+        }
+        return;
+      }
+
+      if (clientSession) {
+        const next: ClientSession = {
+          ...clientSession,
+          displayName: cleanName,
+          phone: cleanPhone,
+          shippingAddress: cleanAddress,
+          ringSize: cleanSize,
+        };
+        setClientSession(next);
+        const existingUsers = readStorageJson<StoredRegisteredUser[]>(REGISTERED_USERS_KEY, []);
+        writeStorageJson(
+          REGISTERED_USERS_KEY,
+          existingUsers.map((u) =>
+            u.uid === clientSession.uid
+              ? {
+                  ...u,
+                  displayName: cleanName,
+                  phone: cleanPhone,
+                  shippingAddress: cleanAddress,
+                  ringSize: cleanSize,
+                }
+              : u
+          )
+        );
         showToast('Account profile saved.');
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
       }
     },
-    [showToast]
+    [clientSession, showToast]
   );
 
   const isWishlisted = useCallback(
@@ -652,7 +1145,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addToCart = useCallback(
-    (item: CartItem) => {
+    (item: CartItem, openDrawer = true) => {
       setCart((prev) => {
         const existing = prev.find((c) => c.cartKey === item.cartKey);
         if (existing) {
@@ -662,8 +1155,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         return [...prev, item];
       });
-      setCartOpen(true);
-      showToast(`Added "${item.title}" to your bag.`);
+      if (openDrawer) {
+        setCartOpen(true);
+      }
+      showToast(`Added "${item.title}" to your shopping cart.`);
     },
     [showToast]
   );
@@ -690,18 +1185,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       customerEmail: string;
       customerPhone: string;
       shippingAddress: string;
-      paymentMethod: 'card' | 'wire' | 'cod';
+      paymentMethod: 'card' | 'upi' | 'wire' | 'cod';
+      paymentDisplayLabel?: string;
+      deliveryMethod?: string;
+      discountAmount?: number;
+      promoCode?: string;
       notes: string;
     }) => {
       if (cart.length === 0) return null;
-      const currentUser = auth.currentUser ?? (await signInWithGoogle());
-      if (!currentUser) return null;
-      await ensureUserProfile(currentUser);
 
       const id = makeDocId('ord');
       const orderNumber = `GEM-${new Date().getFullYear()}-${String(
         Math.floor(1000 + Math.random() * 9000)
       )}`;
+      const trackingNumber = `FDX-INS-${String(Math.floor(100000 + Math.random() * 900000))}`;
+      const paymentRef = `PAY-TEST-${String(Math.floor(100000 + Math.random() * 900000))}`;
+      const nowIso = new Date().toISOString();
+
       const boundedItems: OrderItemSummary[] = cart.slice(0, 20).map((c) => ({
         title: c.title.slice(0, 120),
         subtitle: c.subtitle.slice(0, 120),
@@ -710,38 +1210,205 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         itemType: c.itemType,
       }));
       const subtotal = boundedItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+      const discountAmount = Math.max(0, Math.min(subtotal, Math.round(input.discountAmount || 0)));
       const shippingFee = 0;
-      const totalAmount = subtotal + shippingFee;
+      const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
+      const firestorePaymentMethod: 'card' | 'wire' | 'cod' =
+        input.paymentMethod === 'upi' ? 'card' : input.paymentMethod;
 
-      const payload = {
+      const resolvedUid = auth.currentUser?.uid || clientSession?.uid || makeDocId('guest');
+      const resolvedPaymentLabel =
+        input.paymentDisplayLabel ||
+        (input.paymentMethod === 'upi'
+          ? 'Test UPI / Instant Transfer (Paid)'
+          : input.paymentMethod === 'card'
+            ? 'Test Visa Card •••• 4242 (Paid)'
+            : input.paymentMethod === 'wire'
+              ? 'Insured Bank Wire (Test Confirmed)'
+              : 'Cash on Armored Delivery');
+      const resolvedDelivery =
+        input.deliveryMethod || 'Complimentary Insured FedEx Priority (3–5 Days)';
+
+      const initialEvents: TrackingEvent[] = [
+        {
+          status: 'confirmed',
+          title: TRACKING_STAGE_EVENT_META.confirmed.title,
+          location: TRACKING_STAGE_EVENT_META.confirmed.location,
+          timestampIso: nowIso,
+        },
+      ];
+
+      const trackingMeta: OrderTrackingMeta = {
+        trackingNumber,
+        paymentRef,
+        paymentDisplayLabel: resolvedPaymentLabel,
+        deliveryMethod: resolvedDelivery,
+        discountAmount,
+        promoCode: (input.promoCode || '').trim().toUpperCase(),
+        createdAtIso: nowIso,
+        verifiedPhone: Boolean(activeAccount?.mobileVerified),
+        trackingEvents: initialEvents,
+      };
+
+      // Save tracking metadata immediately
+      setTrackingMetaMap((prev) => ({ ...prev, [id]: trackingMeta }));
+
+      const baseOrder: OrderDoc = {
         id,
         orderNumber,
-        userId: currentUser.uid,
+        userId: resolvedUid,
         customerName: input.customerName.trim().slice(0, 100),
         customerEmail: input.customerEmail.trim().slice(0, 160),
         customerPhone: input.customerPhone.trim().slice(0, 30),
         shippingAddress: input.shippingAddress.trim().slice(0, 300),
-        paymentMethod: input.paymentMethod,
-        status: 'confirmed' as const,
+        paymentMethod: firestorePaymentMethod,
+        status: 'confirmed',
         items: boundedItems,
         subtotal,
         shippingFee,
         totalAmount,
         notes: input.notes.trim().slice(0, 400),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        trackingNumber,
+        paymentRef,
+        paymentDisplayLabel: resolvedPaymentLabel,
+        deliveryMethod: resolvedDelivery,
+        discountAmount,
+        promoCode: trackingMeta.promoCode,
+        createdAtIso: nowIso,
+        verifiedPhone: trackingMeta.verifiedPhone,
+        trackingEvents: initialEvents,
       };
 
-      try {
-        await setDoc(doc(db, 'orders', id), payload);
-        clearCart();
-        showToast(`Order ${orderNumber} confirmed.`);
-        return { ...payload, createdAt: undefined, updatedAt: undefined };
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
+      // If signed in with verified Firebase Auth, persist to Firestore strictly obeying firestore.rules
+      if (auth.currentUser && auth.currentUser.emailVerified) {
+        try {
+          await ensureUserProfile(auth.currentUser);
+          const firestorePayload = {
+            id,
+            orderNumber,
+            userId: auth.currentUser.uid,
+            customerName: baseOrder.customerName,
+            customerEmail: baseOrder.customerEmail,
+            customerPhone: baseOrder.customerPhone,
+            shippingAddress: baseOrder.shippingAddress,
+            paymentMethod: firestorePaymentMethod,
+            status: 'confirmed' as const,
+            items: boundedItems,
+            subtotal,
+            shippingFee,
+            totalAmount,
+            notes: baseOrder.notes,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          await setDoc(doc(db, 'orders', id), firestorePayload);
+        } catch (err) {
+          console.error('Firestore order mirror fallback to local storage:', err);
+        }
       }
+
+      // Always mirror to local persisted orders so Profile -> My Orders and Tracking work immediately
+      setLocalOrders((prev) => [baseOrder, ...prev.filter((o) => o.id !== id)]);
+
+      // Also save customer's latest address & phone to their email session if active
+      if (clientSession) {
+        const updatedSession: ClientSession = {
+          ...clientSession,
+          displayName: baseOrder.customerName || clientSession.displayName,
+          phone: baseOrder.customerPhone || clientSession.phone,
+          shippingAddress: baseOrder.shippingAddress || clientSession.shippingAddress,
+        };
+        setClientSession(updatedSession);
+      }
+
+      clearCart();
+      showToast(`Order #${orderNumber} placed & verified!`);
+      return baseOrder;
     },
-    [cart, clearCart, ensureUserProfile, signInWithGoogle, showToast]
+    [cart, clientSession, activeAccount, ensureUserProfile, clearCart, showToast]
+  );
+
+  const advanceOrderTrackingStep = useCallback(
+    async (orderId: string): Promise<OrderStatus | null> => {
+      const target = orders.find((o) => o.id === orderId);
+      if (!target) return null;
+      const currentIdx = TRACKING_STAGE_SEQUENCE.indexOf(target.status);
+      if (currentIdx < 0 || currentIdx >= TRACKING_STAGE_SEQUENCE.length - 1) {
+        return target.status;
+      }
+      const nextStatus = TRACKING_STAGE_SEQUENCE[currentIdx + 1];
+      const nowIso = new Date().toISOString();
+      const stageInfo = TRACKING_STAGE_EVENT_META[nextStatus];
+
+      setTrackingMetaMap((prev) => {
+        const existingMeta = prev[orderId];
+        const prevEvents = existingMeta?.trackingEvents || target.trackingEvents || [];
+        const nextEvents: TrackingEvent[] = [
+          ...prevEvents.filter((e) => e.status !== nextStatus),
+          {
+            status: nextStatus,
+            title: stageInfo.title,
+            location: stageInfo.location,
+            timestampIso: nowIso,
+          },
+        ];
+        return {
+          ...prev,
+          [orderId]: {
+            trackingNumber:
+              existingMeta?.trackingNumber ||
+              target.trackingNumber ||
+              buildDefaultTrackingNumber(orderId),
+            paymentRef: existingMeta?.paymentRef || target.paymentRef || 'PAY-TEST',
+            paymentDisplayLabel:
+              existingMeta?.paymentDisplayLabel || target.paymentDisplayLabel || 'Test Payment',
+            deliveryMethod:
+              existingMeta?.deliveryMethod ||
+              target.deliveryMethod ||
+              'Complimentary Insured FedEx Priority',
+            discountAmount: existingMeta?.discountAmount ?? target.discountAmount ?? 0,
+            promoCode: existingMeta?.promoCode || target.promoCode || '',
+            createdAtIso: existingMeta?.createdAtIso || target.createdAtIso || nowIso,
+            verifiedPhone: existingMeta?.verifiedPhone ?? target.verifiedPhone ?? true,
+            statusOverride: nextStatus,
+            trackingEvents: nextEvents,
+          },
+        };
+      });
+
+      setLocalOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+      );
+
+      if (isAdmin && firestoreOrders.some((fo) => fo.id === orderId)) {
+        try {
+          await updateDoc(doc(db, 'orders', sanitizeId(orderId)), {
+            status: nextStatus,
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          // Non-blocking
+        }
+      }
+
+      showToast(`Tracking updated: ${stageInfo.title}`);
+      return nextStatus;
+    },
+    [orders, isAdmin, firestoreOrders, showToast]
+  );
+
+  const findOrderByQuery = useCallback(
+    (queryText: string): OrderDoc | undefined => {
+      const cleaned = queryText.trim().toUpperCase().replace(/^#/, '');
+      if (!cleaned) return undefined;
+      return orders.find(
+        (o) =>
+          o.orderNumber.toUpperCase() === cleaned ||
+          (o.trackingNumber && o.trackingNumber.toUpperCase() === cleaned) ||
+          o.id.toUpperCase() === cleaned
+      );
+    },
+    [orders]
   );
 
   const bookConsultation = useCallback(
@@ -755,53 +1422,62 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       preferredDate: string;
       notes: string;
     }) => {
-      const currentUser = auth.currentUser ?? (await signInWithGoogle());
-      if (!currentUser) return null;
-      await ensureUserProfile(currentUser);
-
       const id = makeDocId('con');
-      const payload = {
+      const resolvedUid = auth.currentUser?.uid || clientSession?.uid || makeDocId('guest');
+      const baseRecord: ConsultationDoc = {
         id,
-        userId: currentUser.uid,
+        userId: resolvedUid,
         clientName: input.clientName.trim().slice(0, 100),
         clientEmail: input.clientEmail.trim().slice(0, 160),
         clientPhone: input.clientPhone.trim().slice(0, 30),
         jewelryType: input.jewelryType,
-        gemstonePreference: input.gemstonePreference.trim().slice(0, 80),
+        gemstonePreference: input.gemstonePreference.trim().slice(0, 80) || 'Virtual Consultation',
         budgetRange: input.budgetRange,
         preferredDate: input.preferredDate.trim().slice(0, 20),
         notes: input.notes.trim().slice(0, 800),
-        status: 'requested' as const,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        status: 'requested',
       };
 
-      try {
-        await setDoc(doc(db, 'consultations', id), payload);
-        showToast('Bespoke consultation request confirmed.');
-        return { ...payload, createdAt: undefined, updatedAt: undefined };
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `consultations/${id}`);
+      if (auth.currentUser && auth.currentUser.emailVerified) {
+        try {
+          await ensureUserProfile(auth.currentUser);
+          await setDoc(doc(db, 'consultations', id), {
+            ...baseRecord,
+            userId: auth.currentUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          console.error('Firestore consultation fallback to local storage:', error);
+        }
       }
+
+      setLocalConsultations((prev) => [baseRecord, ...prev.filter((c) => c.id !== id)]);
+      showToast('Your private appointment request has been confirmed!');
+      return baseRecord;
     },
-    [ensureUserProfile, signInWithGoogle, showToast]
+    [clientSession, ensureUserProfile, showToast]
   );
 
   const cancelConsultation = useCallback(
     async (consultationId: string) => {
-      if (!auth.currentUser) return;
       const safeId = sanitizeId(consultationId);
-      try {
-        await updateDoc(doc(db, 'consultations', safeId), {
-          status: 'cancelled',
-          updatedAt: serverTimestamp(),
-        });
-        showToast('Consultation cancelled.');
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `consultations/${safeId}`);
+      setLocalConsultations((prev) =>
+        prev.map((c) => (c.id === safeId ? { ...c, status: 'cancelled' } : c))
+      );
+      if (auth.currentUser && firestoreConsultations.some((fc) => fc.id === safeId)) {
+        try {
+          await updateDoc(doc(db, 'consultations', safeId), {
+            status: 'cancelled',
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, `consultations/${safeId}`);
+        }
       }
+      showToast('Consultation cancelled.');
     },
-    [showToast]
+    [firestoreConsultations, showToast]
   );
 
   const updateOrderStatusAsAdmin = useCallback(
@@ -842,6 +1518,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value: StoreContextValue = {
     user,
+    activeAccount,
     authReady,
     isAdmin,
     profile,
@@ -860,6 +1537,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast,
     showToast,
     signInWithGoogle,
+    signUpWithEmail,
+    signInWithEmail,
+    markAccountVerified,
     signOutUser,
     updateProfileDetails,
     isWishlisted,
@@ -872,6 +1552,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     removeFromCart,
     clearCart,
     placeOrder,
+    advanceOrderTrackingStep,
+    findOrderByQuery,
     bookConsultation,
     cancelConsultation,
     updateOrderStatusAsAdmin,

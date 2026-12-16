@@ -502,24 +502,28 @@ export function GemstoneCatalogView({
       : 'Browse independently certified original untreated, natural earth-mined, and lab-created gemstones with full origin and treatment disclosure.';
 
   const handleBuyLoose = (gem: GemstoneItem) => {
-    addToCart({
-      cartKey: `gem_${gem.id}`,
-      itemType: 'gemstone',
-      title: gem.title,
-      subtitle: `${gem.origin} · ${gem.shape} · ${gem.certification}`,
-      price: gem.price,
-      quantity: 1,
-      imageUrl: gem.imageUrl,
-      swatchColor: gem.swatchColor,
-      meta: { gemstoneId: gem.id },
-    });
-    setCartOpen(true);
+    addToCart(
+      {
+        cartKey: `gem_${gem.id}`,
+        itemType: 'gemstone',
+        title: gem.title,
+        subtitle: `${gem.origin} · ${gem.shape} · ${gem.certification}`,
+        price: gem.price,
+        quantity: 1,
+        imageUrl: gem.imageUrl,
+        swatchColor: gem.swatchColor,
+        meta: { gemstoneId: gem.id },
+      },
+      false,
+    );
+    setCartOpen(false);
+    onNavigate?.('cart');
   };
 
   return (
     <div className="bg-[#FAF9FD] min-h-screen pb-20">
       {/* ====================================================================
-       * STEP 1 / 2 / 3 GUIDED RING BUILDER PROGRESS STRIP (Brilliant Earth UX)
+       * STEP 1 / 2 / 3 GUIDED RING BUILDER PROGRESS STRIP (Unified Flow)
        * ==================================================================== */}
       <div className="bg-white border-b border-[#DEDCE2]">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -540,7 +544,10 @@ export function GemstoneCatalogView({
 
             <button
               type="button"
-              onClick={() => onNavigate?.('builder')}
+              onClick={() => {
+                const pick = filteredStones[0] ?? allVaultGems[0];
+                if (pick) onStartRingWithGem(pick);
+              }}
               className="py-3.5 px-4 flex items-center gap-3 text-left hover:bg-[#FAF9FD] transition-colors cursor-pointer"
             >
               <span className="w-6 h-6 rounded-full border border-[#717975]/50 text-[#717975] font-mono text-[11px] flex items-center justify-center shrink-0">
@@ -551,14 +558,14 @@ export function GemstoneCatalogView({
                   Choose a Setting
                 </p>
                 <p className="hidden sm:block text-[11px] text-[#717975] truncate">
-                  Solitaire, Halo, Three-Stone
+                  Ring, Pendant, or Bracelet
                 </p>
               </div>
             </button>
 
             <button
               type="button"
-              onClick={() => onNavigate?.('builder')}
+              onClick={() => onNavigate?.('cart')}
               className="py-3.5 pl-4 flex items-center gap-3 text-left hover:bg-[#FAF9FD] transition-colors cursor-pointer"
             >
               <span className="w-6 h-6 rounded-full border border-[#717975]/50 text-[#717975] font-mono text-[11px] flex items-center justify-center shrink-0">
@@ -566,7 +573,7 @@ export function GemstoneCatalogView({
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#2F3033] truncate">
-                  Complete Your Ring
+                  Review &amp; Shopping Cart
                 </p>
                 <p className="hidden sm:block text-[11px] text-[#717975] truncate">
                   Free engraving &amp; insured delivery

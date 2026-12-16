@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  LogOut,
+  Package,
+  ShieldAlert,
+  Trash2,
+  Truck,
+} from 'lucide-react';
 import {
   METAL_META,
   type GemstoneItem,
@@ -12,25 +20,31 @@ import {
   type OrderStatus,
   type SavedDesignDoc,
 } from '../context/StoreContext';
+import { AuthPage } from './AuthPage';
+
+export type AccountTab = 'orders' | 'profile' | 'designs' | 'wishlist' | 'appointments' | 'admin';
 
 interface AccountViewProps {
+  initialTab?: AccountTab;
   onLoadSavedDesign: (design: SavedDesignDoc) => void;
   onInspectGem: (gem: GemstoneItem) => void;
   onInspectJewelry: (piece: JewelryPiece) => void;
+  onTrackOrder: (orderId: string) => void;
+  onOpenVerifyOtp: () => void;
 }
 
-type AccountTab = 'profile' | 'wishlist' | 'designs' | 'orders' | 'appointments' | 'admin';
-
 export function AccountView({
+  initialTab = 'orders',
   onLoadSavedDesign,
   onInspectGem,
   onInspectJewelry,
+  onTrackOrder,
+  onOpenVerifyOtp,
 }: AccountViewProps) {
   const {
-    user,
+    activeAccount,
     authReady,
     isAdmin,
-    profile,
     wishlist,
     savedDesigns,
     orders,
@@ -39,7 +53,7 @@ export function AccountView({
     adminConsultations,
     gemstones,
     jewelryCollections,
-    signInWithGoogle,
+    formatPrice,
     signOutUser,
     updateProfileDetails,
     toggleWishlistGemstone,
@@ -51,7 +65,7 @@ export function AccountView({
     updateConsultationStatusAsAdmin,
   } = useStore();
 
-  const [tab, setTab] = useState<AccountTab>('designs');
+  const [tab, setTab] = useState<AccountTab>(initialTab);
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
@@ -59,13 +73,17 @@ export function AccountView({
   const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.displayName || '');
-      setPhone(profile.phone || '');
-      setShippingAddress(profile.shippingAddress || '');
-      setRingSize(profile.ringSize || '6');
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (activeAccount) {
+      setDisplayName(activeAccount.displayName || '');
+      setPhone(activeAccount.phone || '');
+      setShippingAddress(activeAccount.shippingAddress || '');
+      setRingSize(activeAccount.ringSize || '6');
     }
-  }, [profile]);
+  }, [activeAccount]);
 
   if (!authReady) {
     return (
@@ -75,31 +93,14 @@ export function AccountView({
     );
   }
 
-  if (!user) {
+  // Signed-out state: Full Login / Sign Up / Mobile Verify experience
+  if (!activeAccount) {
     return (
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
-        <div className="max-w-xl mx-auto bg-white border border-[#DEDCE2] p-8 sm:p-12 text-center space-y-6">
-          <p className="text-xs tracking-[0.14em] uppercase text-[#717975]">
-            Client Vault &amp; Order Portal
-          </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#00271E]">
-            Sign in to your Gemstone Account
-          </h1>
-          <p className="text-sm text-[#717975] leading-relaxed">
-            Sync your saved custom ring designs, favorite certified gemstones, insured order
-            receipts, and private gemologist appointments securely across every device.
-          </p>
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => void signInWithGoogle()}
-              className="px-7 py-3.5 bg-[#00271E] text-white text-xs font-medium uppercase tracking-[0.06em] hover:bg-[#143D33] transition-colors cursor-pointer min-h-[44px]"
-            >
-              Continue with Google
-            </button>
-          </div>
-        </div>
-      </section>
+      <AuthPage
+        initialMode="login"
+        returnLabel="Open My Profile & Orders"
+        onComplete={() => setTab('orders')}
+      />
     );
   }
 
@@ -119,35 +120,65 @@ export function AccountView({
   };
 
   const tabs: { key: AccountTab; label: string }[] = [
+    { key: 'orders', label: `My Orders (${orders.length})` },
+    { key: 'profile', label: 'My Profile' },
     { key: 'designs', label: `Saved Designs (${savedDesigns.length})` },
     { key: 'wishlist', label: `Wishlist (${wishlist.length})` },
-    { key: 'orders', label: `Orders (${orders.length})` },
     { key: 'appointments', label: `Consultations (${consultations.length})` },
-    { key: 'profile', label: 'Profile' },
     ...(isAdmin ? [{ key: 'admin' as const, label: 'Atelier Admin' }] : []),
   ];
 
   return (
     <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-[#DEDCE2]">
-        <div>
-          <p className="text-xs tracking-[0.14em] uppercase text-[#717975] mb-1.5">
-            Private Client Vault
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-[#DEDCE2]">
+        <div className="space-y-1.5">
+          <p className="text-xs tracking-[0.14em] uppercase text-[#765A2B] font-mono">
+            Client Profile &amp; Order Hub
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#00271E]">
-            {profile?.displayName || user.displayName || 'Gemstone Client'}
+            {activeAccount.displayName || 'Gemstone Client'}
           </h1>
-          <p className="text-xs text-[#717975] mt-1">{user.email}</p>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[#717975]">
+            <span>{activeAccount.email}</span>
+            {activeAccount.phone && <span>· {activeAccount.phone}</span>}
+            {activeAccount.mobileVerified ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#F0FDF4] border border-[#15803D]/30 text-[#15803D] font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Mobile Verified</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenVerifyOtp}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#FEF9C3] border border-[#CA8A04]/40 text-[#854D0E] font-semibold hover:underline cursor-pointer"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>Verify Mobile OTP</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void signOutUser()}
-          className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#DEDCE2] bg-white text-xs font-medium text-[#00271E] hover:border-[#00271E] transition-colors cursor-pointer self-start sm:self-auto min-h-[40px]"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {orders.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onTrackOrder(orders[0].id)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#00271E] text-white text-xs font-bold uppercase tracking-[0.07em] hover:bg-[#143D33] transition-colors cursor-pointer min-h-[40px]"
+            >
+              <Truck className="w-3.5 h-3.5" />
+              <span>Track Latest Order</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void signOutUser()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#DEDCE2] bg-white text-xs font-medium text-[#00271E] hover:border-[#00271E] transition-colors cursor-pointer min-h-[40px]"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
 
       {/* Account Tab Navigation */}
@@ -169,6 +200,89 @@ export function AccountView({
       </div>
 
       <div className="pt-8">
+        {/* ORDER HISTORY WITH LIVE TRACKING BUTTONS */}
+        {tab === 'orders' && (
+          <div className="space-y-4">
+            {orders.length === 0 ? (
+              <div className="bg-white border border-[#DEDCE2] p-12 text-center space-y-3">
+                <div className="w-12 h-12 mx-auto bg-[#FAF9FD] border border-[#DEDCE2] flex items-center justify-center text-[#00271E]">
+                  <Package className="w-5 h-5" />
+                </div>
+                <p className="font-serif text-2xl text-[#00271E]">No orders placed yet</p>
+                <p className="text-sm text-[#717975]">
+                  Your confirmed gemstone and custom jewelry receipts and live tracking links will
+                  appear right here.
+                </p>
+              </div>
+            ) : (
+              orders.map((order) => (
+                <div key={order.id} className="bg-white border border-[#DEDCE2] p-6 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DEDCE2] pb-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <p className="font-mono text-base font-bold text-[#00271E] tabular-nums">
+                          Order #{order.orderNumber}
+                        </p>
+                        <span
+                          className={`px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.06em] ${
+                            order.status === 'delivered'
+                              ? 'bg-[#F0FDF4] text-[#15803D] border border-[#15803D]/30'
+                              : 'bg-[#FEF9C3] text-[#854D0E] border border-[#CA8A04]/30'
+                          }`}
+                        >
+                          {order.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#717975]">
+                        Tracking ID:{' '}
+                        <span className="font-mono font-semibold text-[#765A2B]">
+                          {order.trackingNumber}
+                        </span>{' '}
+                        · {order.paymentDisplayLabel || order.paymentMethod.toUpperCase()}
+                      </p>
+                      <p className="text-xs text-[#717975]">Ship to: {order.shippingAddress}</p>
+                    </div>
+
+                    <div className="flex flex-col sm:items-end gap-2">
+                      <p className="font-mono text-lg font-bold text-[#00271E] tabular-nums">
+                        {formatPrice(order.totalAmount)}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onTrackOrder(order.id)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#00271E] text-white text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#143D33] transition-colors cursor-pointer"
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>Track Order Live</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <ul className="divide-y divide-[#EFEDF1]">
+                    {order.items.map((item, idx) => (
+                      <li
+                        key={idx}
+                        className="py-2.5 flex items-baseline justify-between gap-4 text-xs"
+                      >
+                        <div>
+                          <p className="font-medium text-[#00271E]">
+                            {item.title} × {item.quantity}
+                          </p>
+                          <p className="text-[#717975] mt-0.5">{item.subtitle}</p>
+                        </div>
+                        <span className="font-mono text-[#00271E] tabular-nums">
+                          {formatPrice(item.unitPrice * item.quantity)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
         {/* Saved Ring Designs */}
         {tab === 'designs' && (
           <div className="space-y-4">
@@ -197,7 +311,7 @@ export function AccountView({
                           <h2 className="font-serif text-2xl text-[#00271E] mt-1">{design.name}</h2>
                         </div>
                         <span className="font-mono text-base font-medium text-[#00271E] tabular-nums">
-                          ${design.totalPrice.toLocaleString()}
+                          {formatPrice(design.totalPrice)}
                         </span>
                       </div>
 
@@ -304,7 +418,7 @@ export function AccountView({
                         <p className="text-xs text-[#717975] mb-1">{item.subtitle}</p>
                         <p className="text-sm font-medium text-[#00271E]">{item.title}</p>
                         <p className="font-mono text-sm font-medium text-[#00271E] mt-2 tabular-nums">
-                          ${item.price.toLocaleString()}
+                          {formatPrice(item.price)}
                         </p>
                       </div>
                       <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EFEDF1]">
@@ -333,59 +447,6 @@ export function AccountView({
                   );
                 })}
               </div>
-            )}
-          </div>
-        )}
-
-        {/* Order History */}
-        {tab === 'orders' && (
-          <div className="space-y-4">
-            {orders.length === 0 ? (
-              <div className="bg-white border border-[#DEDCE2] p-12 text-center">
-                <p className="font-serif text-2xl text-[#00271E] mb-2">No orders placed yet</p>
-                <p className="text-sm text-[#717975]">
-                  Your confirmed gemstone and custom jewelry receipts will appear here.
-                </p>
-              </div>
-            ) : (
-              orders.map((order) => (
-                <div key={order.id} className="bg-white border border-[#DEDCE2] p-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DEDCE2] pb-4">
-                    <div>
-                      <p className="font-mono text-sm font-medium text-[#00271E] tabular-nums">
-                        Order #{order.orderNumber}
-                      </p>
-                      <p className="text-xs text-[#717975] mt-0.5">
-                        Ship to: {order.shippingAddress} · Payment: {order.paymentMethod.toUpperCase()}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#00271E]">
-                        Status: {order.status}
-                      </p>
-                      <p className="font-mono text-base font-medium text-[#00271E] mt-0.5 tabular-nums">
-                        ${order.totalAmount.toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-
-                  <ul className="divide-y divide-[#EFEDF1]">
-                    {order.items.map((item, idx) => (
-                      <li key={idx} className="py-2.5 flex items-baseline justify-between gap-4 text-xs">
-                        <div>
-                          <p className="font-medium text-[#00271E]">
-                            {item.title} × {item.quantity}
-                          </p>
-                          <p className="text-[#717975] mt-0.5">{item.subtitle}</p>
-                        </div>
-                        <span className="font-mono text-[#00271E] tabular-nums">
-                          ${(item.unitPrice * item.quantity).toLocaleString()}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))
             )}
           </div>
         )}
@@ -441,12 +502,22 @@ export function AccountView({
             onSubmit={handleSaveProfile}
             className="max-w-2xl bg-white border border-[#DEDCE2] p-6 sm:p-8 space-y-5"
           >
-            <div>
-              <h2 className="font-serif text-2xl text-[#00271E]">Client Profile &amp; Defaults</h2>
-              <p className="text-xs text-[#717975] mt-1">
-                Used to prefill insured delivery and bespoke appointments. Stored privately in your
-                account.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-2xl text-[#00271E]">Client Profile &amp; Defaults</h2>
+                <p className="text-xs text-[#717975] mt-1">
+                  Used to prefill insured delivery and bespoke appointments.
+                </p>
+              </div>
+              {!activeAccount.mobileVerified && (
+                <button
+                  type="button"
+                  onClick={onOpenVerifyOtp}
+                  className="px-3.5 py-2 bg-[#00271E] text-white text-[11px] font-bold uppercase tracking-[0.06em] cursor-pointer"
+                >
+                  Verify Mobile Now
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -537,7 +608,7 @@ export function AccountView({
                     >
                       <div>
                         <p className="font-mono text-sm font-medium text-[#00271E] tabular-nums">
-                          #{ord.orderNumber} · ${ord.totalAmount.toLocaleString()}
+                          #{ord.orderNumber} · {formatPrice(ord.totalAmount)}
                         </p>
                         <p className="text-xs text-[#717975]">
                           {ord.customerName} ({ord.customerEmail}) · {ord.items.length} item(s)
@@ -554,8 +625,8 @@ export function AccountView({
                         {(
                           [
                             'confirmed',
-                            'crafting',
                             'certified',
+                            'crafting',
                             'shipped',
                             'delivered',
                             'cancelled',
@@ -604,13 +675,13 @@ export function AccountView({
                         }
                         className="px-3 py-2 bg-[#FAF9FD] border border-[#DEDCE2] text-xs font-medium text-[#00271E]"
                       >
-                        {(['requested', 'scheduled', 'completed', 'cancelled'] as ConsultationStatus[]).map(
-                          (st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          )
-                        )}
+                        {(
+                          ['requested', 'scheduled', 'completed', 'cancelled'] as ConsultationStatus[]
+                        ).map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   ))}

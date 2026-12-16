@@ -20,14 +20,33 @@ import {
   type MegaMenuActions,
 } from './MegaMenus';
 
-export type ActivePage = 'home' | 'gemstones' | 'builder' | 'jewelry' | 'bespoke' | 'account' | 'journal';
+import type { SettingKind } from '../data/settingsCatalog';
+
+export type ActivePage =
+  | 'home'
+  | 'gemstones'
+  | 'builder'
+  | 'jewelry'
+  | 'gifts'
+  | 'bespoke'
+  | 'account'
+  | 'journal'
+  | 'gem-detail'
+  | 'settings-list'
+  | 'setting-detail'
+  | 'review'
+  | 'cart'
+  | 'checkout'
+  | 'auth'
+  | 'track-order';
 
 interface NavbarProps {
   activePage: ActivePage;
   activeGemType?: GemstoneType | 'All';
   onNavigate: (page: ActivePage) => void;
   onFilterGemstone: (type: GemstoneType | 'All', shape?: string, search?: string) => void;
-  onFilterJewelry: (category: JewelryCategory | 'All') => void;
+  onFilterJewelry: (category: JewelryCategory | 'All', isGifts?: boolean) => void;
+  onOpenSettingsKind: (kind: SettingKind) => void;
 }
 
 type MegaMenuKey =
@@ -83,14 +102,14 @@ export function Navbar({
   onNavigate,
   onFilterGemstone,
   onFilterJewelry,
+  onOpenSettingsKind,
 }: NavbarProps) {
-  const { cart, wishlist, setCartOpen, currency, setCurrency } = useStore();
+  const { cart, wishlist, currency, setCurrency } = useStore();
   const [openMenu, setOpenMenu] = useState<MegaMenuKey>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
 
   const bagCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -101,10 +120,17 @@ export function Navbar({
     setSearchOpen(false);
   };
 
-  const handleJewelryPick = (category: JewelryCategory | 'All') => {
-    onFilterJewelry(category);
+  const handleJewelryPick = (category: JewelryCategory | 'All', isGifts = false) => {
+    onFilterJewelry(category, isGifts);
     setOpenMenu(null);
     setMobileOpen(false);
+  };
+
+  const handleSettingsKind = (kind: SettingKind) => {
+    onOpenSettingsKind(kind);
+    setOpenMenu(null);
+    setMobileOpen(false);
+    setSearchOpen(false);
   };
 
   const handleNav = (page: ActivePage) => {
@@ -123,8 +149,12 @@ export function Navbar({
     {
       key: 'engagement',
       label: 'ENGAGEMENT & BRIDAL',
-      isActive: activePage === 'builder',
-      onClick: () => handleNav('builder'),
+      isActive:
+        activePage === 'settings-list' ||
+        activePage === 'setting-detail' ||
+        activePage === 'review' ||
+        activePage === 'builder',
+      onClick: () => handleSettingsKind('ring'),
     },
     {
       key: 'gemstones',
@@ -136,7 +166,7 @@ export function Navbar({
       key: 'jewelry',
       label: 'JEWELRY',
       isActive: activePage === 'jewelry',
-      onClick: () => handleNav('jewelry'),
+      onClick: () => handleJewelryPick('All', false),
     },
     {
       key: 'diamonds',
@@ -153,8 +183,8 @@ export function Navbar({
     {
       key: 'gifts',
       label: 'GIFTS',
-      isActive: false,
-      onClick: () => handleJewelryPick('All'),
+      isActive: activePage === 'gifts',
+      onClick: () => handleJewelryPick('All', true),
     },
   ];
 
@@ -203,11 +233,15 @@ export function Navbar({
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <div className="hidden lg:flex items-center gap-6 text-[11px] font-medium tracking-[0.12em] uppercase text-[#2F3033]">
+            <div className="hidden lg:flex items-center gap-5 text-[11px] font-medium tracking-[0.12em] uppercase text-[#2F3033]">
               <button
                 type="button"
                 onClick={() => handleNav('bespoke')}
-                className="hover:text-[#00271E] transition-colors cursor-pointer whitespace-nowrap"
+                className={`transition-colors cursor-pointer whitespace-nowrap pb-0.5 border-b ${
+                  activePage === 'bespoke'
+                    ? 'text-[#00271E] font-semibold border-[#00271E]'
+                    : 'border-transparent hover:text-[#00271E]'
+                }`}
               >
                 Appointments
               </button>
@@ -221,6 +255,17 @@ export function Navbar({
                 }`}
               >
                 The Journal
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNav('track-order')}
+                className={`transition-colors cursor-pointer whitespace-nowrap pb-0.5 border-b ${
+                  activePage === 'track-order'
+                    ? 'text-[#00271E] font-semibold border-[#00271E]'
+                    : 'border-transparent hover:text-[#00271E]'
+                }`}
+              >
+                Track Order
               </button>
             </div>
           </div>
@@ -313,9 +358,11 @@ export function Navbar({
 
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
-              aria-label={`Shopping bag with ${bagCount} items`}
-              className="inline-flex items-center gap-1.5 p-1.5 hover:text-[#00271E] transition-colors cursor-pointer"
+              onClick={() => handleNav('cart')}
+              aria-label={`Shopping cart with ${bagCount} items`}
+              className={`inline-flex items-center gap-1.5 p-1.5 transition-colors cursor-pointer ${
+                activePage === 'cart' ? 'text-[#00271E] font-semibold' : 'hover:text-[#00271E]'
+              }`}
             >
               <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={1.7} />
               <span className="font-mono text-xs tabular-nums font-medium">{bagCount}</span>
@@ -393,11 +440,10 @@ export function Navbar({
               const actions: MegaMenuActions = {
                 onNavigate: handleNav,
                 onFilterGemstone: handleGemPick,
-                onFilterJewelry: handleJewelryPick,
-                onOpenJournal: () => {
-                  setOpenMenu(null);
-                  setJournalOpen(true);
-                },
+                onFilterJewelry: (category) => handleJewelryPick(category, false),
+                onFilterGifts: (category) => handleJewelryPick(category, true),
+                onOpenSettingsKind: handleSettingsKind,
+                onOpenJournal: () => handleNav('journal'),
               };
 
               if (openMenu === 'engagement') {
@@ -512,15 +558,21 @@ export function Navbar({
                 },
                 {
                   key: 'builder',
-                  label: 'Engagement & Ring Builder',
-                  isActive: activePage === 'builder',
-                  onClick: () => handleNav('builder'),
+                  label: 'Engagement & Ring Settings',
+                  isActive: activePage === 'settings-list' || activePage === 'setting-detail',
+                  onClick: () => handleSettingsKind('ring'),
                 },
                 {
                   key: 'jewelry',
                   label: 'High Jewelry',
                   isActive: activePage === 'jewelry',
-                  onClick: () => handleNav('jewelry'),
+                  onClick: () => handleJewelryPick('All', false),
+                },
+                {
+                  key: 'gifts',
+                  label: 'Luxury Gifts',
+                  isActive: activePage === 'gifts',
+                  onClick: () => handleJewelryPick('All', true),
                 },
                 {
                   key: 'bespoke',
@@ -529,8 +581,14 @@ export function Navbar({
                   onClick: () => handleNav('bespoke'),
                 },
                 {
+                  key: 'track-order',
+                  label: 'Track My Order',
+                  isActive: activePage === 'track-order',
+                  onClick: () => handleNav('track-order'),
+                },
+                {
                   key: 'account',
-                  label: 'My Account & Vault',
+                  label: 'My Profile & Orders',
                   isActive: activePage === 'account',
                   onClick: () => handleNav('account'),
                 },
@@ -572,86 +630,6 @@ export function Navbar({
           </div>
         )}
       </div>
-
-      {/* Editorial Journal Modal */}
-      {journalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-[#040A08]/60 backdrop-blur-[2px] flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setJournalOpen(false)}
-        >
-          <div
-            className="bg-white border border-[#DEDCE2] max-w-2xl w-full p-6 sm:p-8 space-y-6 max-h-[88vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-[#DEDCE2] pb-4">
-              <div>
-                <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#765A2B]">
-                  The Atelier Journal
-                </p>
-                <h2 className="font-serif text-3xl font-medium text-[#00271E] mt-1">
-                  Gemological Provenance &amp; Buying Guide
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setJournalOpen(false)}
-                aria-label="Close journal"
-                className="w-9 h-9 border border-[#DEDCE2] flex items-center justify-center text-[#00271E] hover:bg-[#EFEDF1] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-5 text-sm text-[#717975] leading-relaxed">
-              <div>
-                <h3 className="font-serif text-xl font-medium text-[#00271E] mb-1">
-                  01. Colombian &amp; Zambian Emeralds
-                </h3>
-                <p>
-                  Prized for velvety bluish-green saturation, emeralds are evaluated primarily on
-                  hue depth, transparency, and oil clarity grade. AGL and GIA origin reports certify
-                  minor or insignificant cedarwood oil enhancement.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-serif text-xl font-medium text-[#00271E] mb-1">
-                  02. Unheated Ceylon Sapphires &amp; Mogok Rubies
-                </h3>
-                <p>
-                  Less than 2% of gem-quality corundum emerges from the earth with vivid royal blue
-                  or pigeon-blood crimson color requiring zero thermal treatment. Every unheated
-                  stone in our vault carries independent laboratory certification.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-serif text-xl font-medium text-[#00271E] mb-1">
-                  03. Custom Millimeter Mounting
-                </h3>
-                <p>
-                  Colored gemstones are cut for optical beauty rather than standardized widths. Our
-                  bench jewelers mill each prong basket to the exact millimeter profile of your
-                  selected stone.
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setJournalOpen(false);
-                  handleNav('gemstones');
-                }}
-                className="px-5 py-2.5 bg-[#00271E] text-white text-xs font-bold tracking-[0.08em] uppercase hover:bg-[#143D33] cursor-pointer"
-              >
-                Explore Certified Vault
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

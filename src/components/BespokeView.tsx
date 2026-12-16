@@ -1,337 +1,1007 @@
-import React, { useEffect, useState } from 'react';
-import { Calendar, Check } from 'lucide-react';
-import { ATELIER_IMAGE } from '../data/catalog';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Calendar as CalendarIcon,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Gem,
+  Globe,
+  Minus,
+  Play,
+  Plus,
+  ShieldCheck,
+  Video,
+  X,
+} from 'lucide-react';
+import type { GemstoneItem, GemstoneType, JewelryCategory } from '../data/catalog';
+import type { SettingKind } from '../data/settingsCatalog';
 import { useStore, type ConsultationDoc } from '../context/StoreContext';
-import { ResilientImage } from './GemVisual';
+import { GemstoneVideoPlayer } from './GemstoneVideoPlayer';
+import type { ActivePage } from './Navbar';
 
-const JEWELRY_TYPES: ConsultationDoc['jewelryType'][] = [
-  'Engagement Ring',
-  'Cocktail Ring',
-  'Pendant Necklace',
-  'Earrings',
-  'Bracelet',
-  'Loose Stone Sourcing',
+// High-clarity bespoke photography generated for the Private Appointments & Bespoke page
+import heroVirtualCallImg from '../assets/images/appt_hero_virtual_call_1797421270508.jpg';
+import salonDisplayImg from '../assets/images/appt_salon_display_1797421271767.jpg';
+import catRingsImg from '../assets/images/bridal_solitaire_diamond_1797316976270.jpg';
+import catNecklaceImg from '../assets/images/cat_necklace_travertine_1797421271605.jpg';
+import catBraceletImg from '../assets/images/cat_bracelet_travertine_1797421274091.jpg';
+import catEarringsImg from '../assets/images/cat_earrings_travertine_1797421273620.jpg';
+import catGemstonesImg from '../assets/images/gem_colombian_emerald_1797183667257.jpg';
+import catDiamondsImg from '../assets/images/cat_diamond_ring_travertine_1797421273626.jpg';
+import videoRingThumbImg from '../assets/images/film_emerald_showcase_1797211182126.jpg';
+import featuredRubyImg from '../assets/images/film_ruby_showcase_1797211185896.jpg';
+import featuredSapphireImg from '../assets/images/film_sapphire_showcase_1797211184485.jpg';
+
+interface BespokeViewProps {
+  onInspectGem: (gem: GemstoneItem) => void;
+  onAddToSetting: (gem: GemstoneItem, kind: SettingKind) => void;
+  onFilterGemstone: (type: GemstoneType | 'All', shape?: string, search?: string) => void;
+  onFilterJewelry: (category: JewelryCategory | 'All', isGifts?: boolean) => void;
+  onOpenSettingsKind: (kind: SettingKind) => void;
+  onNavigate: (page: ActivePage) => void;
+}
+
+const TIME_SLOTS = ['10:00 AM', '11:00 AM', '1:00 PM', '2:00 PM', '4:00 PM', '5:00 PM'];
+
+const CONSULTATION_TYPES: {
+  label: string;
+  jewelryType: ConsultationDoc['jewelryType'];
+}[] = [
+  { label: 'Video Consultation', jewelryType: 'Engagement Ring' },
+  { label: 'Bespoke Engagement Ring Design', jewelryType: 'Engagement Ring' },
+  { label: 'Rare Loose Gemstone Sourcing', jewelryType: 'Loose Stone Sourcing' },
+  { label: 'Pendant & Necklace Styling', jewelryType: 'Pendant Necklace' },
+  { label: 'Cocktail Ring & High Jewelry', jewelryType: 'Cocktail Ring' },
+  { label: 'In-Boutique Private Viewing', jewelryType: 'Engagement Ring' },
 ];
 
-const BUDGET_RANGES: ConsultationDoc['budgetRange'][] = [
-  '$2,500 - $5,000',
-  '$5,000 - $15,000',
-  '$15,000 - $35,000',
-  '$35,000+',
+const FAQ_ITEMS = [
+  {
+    q: 'How does a virtual appointment work?',
+    a: 'Once you pick your preferred date and time, we email you a private HD video consultation link. During your 30-minute one-to-one session, our GIA-trained gemologist showcases curated gemstones and bespoke settings live under calibrated daylight lighting.',
+  },
+  {
+    q: 'Is there a fee for the consultation?',
+    a: 'No — every private virtual consultation and bespoke design session is 100% complimentary with zero obligation to purchase.',
+  },
+  {
+    q: 'Can I view multiple gemstones?',
+    a: 'Yes. We can compare side-by-side emeralds, Ceylon sapphires, Burmese rubies, and natural or lab-grown diamonds so you can see true hue, clarity, and sparkle live on camera.',
+  },
+  {
+    q: 'Do you offer international shipping?',
+    a: 'Yes, we provide complimentary 100% insured worldwide delivery via armored priority courier, accompanied by original GIA, AGL, or Gübelin laboratory certificates.',
+  },
 ];
 
-export function BespokeView() {
-  const { user, profile, consultations, bookConsultation, cancelConsultation } = useStore();
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
-  const [clientName, setClientName] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
-  const [clientPhone, setClientPhone] = useState('');
-  const [jewelryType, setJewelryType] = useState<ConsultationDoc['jewelryType']>('Engagement Ring');
-  const [gemstonePreference, setGemstonePreference] = useState('Unheated Ceylon Blue Sapphire');
-  const [budgetRange, setBudgetRange] = useState<ConsultationDoc['budgetRange']>('$5,000 - $15,000');
-  const [preferredDate, setPreferredDate] = useState('2026-12-20');
-  const [notes, setNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [submittedRecord, setSubmittedRecord] = useState<ConsultationDoc | null>(null);
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function BespokeView({
+  onInspectGem,
+  onFilterGemstone,
+  onFilterJewelry,
+  onOpenSettingsKind,
+  onNavigate,
+}: BespokeViewProps) {
+  const { activeAccount, gemstones, bookConsultation } = useStore();
+
+  // Calendar state (interactive month switcher + selected day)
+  const [calYear, setCalYear] = useState<number>(2026);
+  const [calMonth, setCalMonth] = useState<number>(11); // December 2026 (0-indexed)
+  const [selectedDay, setSelectedDay] = useState<number>(24);
+  const [selectedTime, setSelectedTime] = useState<string>('10:00 AM');
+
+  // Form fields
+  const [consultationLabel, setConsultationLabel] = useState<string>('Video Consultation');
+  const [fullName, setFullName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [phone, setPhone] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmedBooking, setConfirmedBooking] = useState<{
+    refCode: string;
+    dateLabel: string;
+    timeSlot: string;
+    consultationType: string;
+    name: string;
+    email: string;
+    phone: string;
+  } | null>(null);
+
+  // FAQ accordion & virtual consultation video modal
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [videoModalOpen, setVideoModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    if (profile) {
-      if (!clientName) setClientName(profile.displayName || '');
-      if (!clientEmail) setClientEmail(profile.email || '');
-      if (!clientPhone && profile.phone) setClientPhone(profile.phone);
-    } else if (user) {
-      if (!clientName) setClientName(user.displayName || '');
-      if (!clientEmail) setClientEmail(user.email || '');
+    if (activeAccount) {
+      if (!fullName && activeAccount.displayName) setFullName(activeAccount.displayName);
+      if (!email && activeAccount.email) setEmail(activeAccount.email);
+      if (!phone && activeAccount.phone) setPhone(activeAccount.phone);
     }
-  }, [profile, user, clientName, clientEmail, clientPhone]);
+  }, [activeAccount, fullName, email, phone]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Showcase stones for clicking Featured Collection rings or Virtual Video player
+  const featuredGems = useMemo(() => {
+    const emerald =
+      gemstones.find((g) => g.type === 'Emerald' && g.featured) ??
+      gemstones.find((g) => g.type === 'Emerald') ??
+      gemstones[0];
+    const ruby =
+      gemstones.find((g) => g.type === 'Ruby' && g.featured) ??
+      gemstones.find((g) => g.type === 'Ruby') ??
+      gemstones[0];
+    const sapphire =
+      gemstones.find((g) => g.type === 'Blue Sapphire' && g.featured) ??
+      gemstones.find((g) => g.type === 'Blue Sapphire') ??
+      gemstones[0];
+    return { emerald, ruby, sapphire };
+  }, [gemstones]);
+
+  // Build calendar cells for current displayed month
+  const calendarCells = useMemo(() => {
+    const firstWeekday = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstWeekday; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    return cells;
+  }, [calYear, calMonth]);
+
+  const handlePrevMonth = () => {
+    if (calMonth === 0) {
+      setCalMonth(11);
+      setCalYear((y) => y - 1);
+    } else {
+      setCalMonth((m) => m - 1);
+    }
+    setSelectedDay(15);
+  };
+
+  const handleNextMonth = () => {
+    if (calMonth === 11) {
+      setCalMonth(0);
+      setCalYear((y) => y + 1);
+    } else {
+      setCalMonth((m) => m + 1);
+    }
+    setSelectedDay(15);
+  };
+
+  const scrollToBooking = () => {
+    const el = document.getElementById('book-appointment-section');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleSubmitAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    if (clientName.trim().length < 2 || !clientEmail.includes('@') || clientPhone.trim().length < 5) {
-      setFormError('Please provide your full name, valid email address, and phone number.');
+    if (fullName.trim().length < 2) {
+      setFormError('Please enter your full name.');
       return;
     }
+    if (!email.trim().includes('@') || !email.trim().includes('.')) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    if (phone.trim().length < 6) {
+      setFormError('Please enter a valid phone number.');
+      return;
+    }
+
+    const mapped =
+      CONSULTATION_TYPES.find((c) => c.label === consultationLabel) ?? CONSULTATION_TYPES[0];
+    const isoDate = `${calYear}-${pad2(calMonth + 1)}-${pad2(selectedDay)}`;
+    const friendlyDate = `${MONTH_NAMES[calMonth]} ${selectedDay}, ${calYear}`;
 
     setSubmitting(true);
     try {
       const created = await bookConsultation({
-        clientName,
-        clientEmail,
-        clientPhone,
-        jewelryType,
-        gemstonePreference: gemstonePreference.trim() || 'Open to Gemologist Guidance',
-        budgetRange,
-        preferredDate,
-        notes,
+        clientName: fullName.trim(),
+        clientEmail: email.trim(),
+        clientPhone: phone.trim(),
+        jewelryType: mapped.jewelryType,
+        gemstonePreference: consultationLabel,
+        budgetRange: '$5,000 - $15,000',
+        preferredDate: isoDate,
+        notes: `${consultationLabel} scheduled for ${friendlyDate} at ${selectedTime}.`,
       });
+
       if (created) {
-        setSubmittedRecord(created);
-        setNotes('');
+        const refNum = `APT-${calYear}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+        setConfirmedBooking({
+          refCode: refNum,
+          dateLabel: friendlyDate,
+          timeSlot: selectedTime,
+          consultationType: consultationLabel,
+          name: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+        });
       }
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-      <div className="pb-8 border-b border-[#DEDCE2]">
-        <p className="text-xs tracking-[0.14em] uppercase text-[#717975] mb-2">
-          Private Commission &amp; Sourcing Studio
-        </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#00271E]">
-          Bespoke High Jewelry Consultation
-        </h1>
-      </div>
+  const categoryCards = [
+    {
+      label: 'Rings',
+      image: catRingsImg,
+      bgClass: 'bg-[#0C1720]',
+      imgClass: 'object-cover',
+      onClick: () => onOpenSettingsKind('ring'),
+    },
+    {
+      label: 'Necklaces',
+      image: catNecklaceImg,
+      bgClass: 'bg-[#EDE6DA]',
+      imgClass: 'object-cover',
+      onClick: () => onFilterJewelry('Necklaces', false),
+    },
+    {
+      label: 'Bracelets',
+      image: catBraceletImg,
+      bgClass: 'bg-[#E9DFD1]',
+      imgClass: 'object-cover',
+      onClick: () => onFilterJewelry('Bracelets', false),
+    },
+    {
+      label: 'Earrings',
+      image: catEarringsImg,
+      bgClass: 'bg-[#EAE0D2]',
+      imgClass: 'object-cover',
+      onClick: () => onFilterJewelry('Earrings', false),
+    },
+    {
+      label: 'Gemstones',
+      image: catGemstonesImg,
+      bgClass: 'bg-white',
+      imgClass: 'object-contain p-3',
+      onClick: () => onFilterGemstone('All'),
+    },
+    {
+      label: 'Diamonds',
+      image: catDiamondsImg,
+      bgClass: 'bg-[#ECE1D1]',
+      imgClass: 'object-cover',
+      onClick: () => onFilterGemstone('Diamond'),
+    },
+  ];
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 pt-10 items-start">
-        {/* Left Editorial Column */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="aspect-[4/3] overflow-hidden bg-[#EFEDF1]">
-            <ResilientImage
-              src={ATELIER_IMAGE}
-              alt="Bespoke jewelry sketches, sapphire pendant, and diamond ring on pale limestone"
-              fallbackTitle="Gemstone Private Atelier"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="space-y-4">
-            <h2 className="font-serif text-2xl text-[#00271E]">
-              One-on-One with a Graduate Gemologist
-            </h2>
-            <p className="text-sm text-[#717975] leading-relaxed">
-              Whether you are commissioning an heirloom engagement ring, matching a pair of Mogok
-              rubies, or sourcing an investment-grade unheated sapphire, our master jewelers guide
-              you from CAD wax blueprint to final hand-engraving.
+  return (
+    <div className="bg-white text-[#2F3033]">
+      {/* SECTION 1: FULL-BLEED VIRTUAL CONSULTATION HERO */}
+      <section className="relative bg-[#02241B] text-white overflow-hidden">
+        {/* Crisp Editorial Background Photography */}
+        <div className="absolute inset-0">
+          <img
+            src={heroVirtualCallImg}
+            alt="Client in a private one-to-one video consultation with a senior gemologist inspecting a vivid green emerald"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center -scale-x-100"
+          />
+          {/* Rich deep emerald left scrim for crystal-clear serif contrast */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#02241B] via-[#02241B]/88 md:via-[#02241B]/72 to-[#02241B]/20" />
+        </div>
+
+        <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28">
+          <div className="max-w-lg space-y-5">
+            <div className="flex items-center gap-3">
+              <span className="w-7 h-px bg-[#C7A66B]" aria-hidden="true" />
+              <span className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#E5C890]">
+                Virtual Consultation
+              </span>
+            </div>
+
+            <h1 className="font-serif text-4xl sm:text-5xl lg:text-[54px] font-normal leading-[1.08] tracking-[-0.01em] text-white text-balance">
+              Book Your Private Appointment
+            </h1>
+
+            <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-md">
+              Experience our fine jewellery and rare gemstones through a personalised one-to-one
+              video consultation.
             </p>
-            <div className="border-t border-[#DEDCE2] pt-4 space-y-2 text-xs text-[#717975]">
-              <p className="text-[#00271E] font-medium">Included in every private appointment:</p>
-              <p>01. Curated loose stone comparison under daylight &amp; warm light</p>
-              <p>02. Custom 3D architectural rendering &amp; millimeter proportion check</p>
-              <p>03. Independent GIA, AGL, or Gübelin origin certification</p>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={scrollToBooking}
+                className="inline-flex items-center gap-2.5 px-6 py-3.5 border border-[#C7A66B]/85 bg-[#02241B]/70 hover:bg-[#C7A66B] text-[#F2DCAD] hover:text-[#02241B] text-[11px] font-bold tracking-[0.14em] uppercase transition-colors cursor-pointer"
+              >
+                <span>Book a Virtual Appointment</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
+        </div>
+      </section>
 
-          {user && consultations.length > 0 && (
-            <div className="bg-white border border-[#DEDCE2] p-5 space-y-3">
-              <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#717975]">
-                Your Requested Appointments ({consultations.length})
-              </p>
-              <div className="divide-y divide-[#EFEDF1]">
-                {consultations.slice(0, 4).map((c) => (
-                  <div key={c.id} className="py-3 flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-medium text-[#00271E]">{c.jewelryType}</p>
-                      <p className="text-xs text-[#717975] mt-0.5">
-                        {c.gemstonePreference} · {c.preferredDate}
-                      </p>
-                      <p className="text-xs text-[#00271E] mt-1 capitalize">Status: {c.status}</p>
-                    </div>
-                    {c.status === 'requested' && (
-                      <button
-                        type="button"
-                        onClick={() => void cancelConsultation(c.id)}
-                        className="text-xs text-[#717975] hover:text-[#00271E] underline cursor-pointer shrink-0"
-                      >
-                        Cancel
-                      </button>
-                    )}
+      {/* SECTION 2: 4-COLUMN LUXURY TRUST BAR */}
+      <section className="bg-[#FAF8F5] border-b border-[#EAE4DA]">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-9">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[#E3DDD2]">
+            {[
+              {
+                icon: Gem,
+                title: 'Personal Attention',
+                desc: 'Get one-to-one guidance from our gemstone experts.',
+              },
+              {
+                icon: Video,
+                title: 'Expert Guidance',
+                desc: 'Learn about quality, origin and find the perfect piece.',
+              },
+              {
+                icon: ShieldCheck,
+                title: 'Trusted & Certified',
+                desc: 'Shop with confidence, always.',
+              },
+              {
+                icon: Globe,
+                title: 'Global Service',
+                desc: 'Worldwide shipping available.',
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="flex flex-col items-center text-center px-6 py-4 lg:py-1 space-y-2"
+              >
+                <item.icon className="w-5 h-5 text-[#8A6D3B]" strokeWidth={1.6} />
+                <h2 className="text-sm font-semibold text-[#00271E] tracking-[0.01em]">
+                  {item.title}
+                </h2>
+                <p className="text-xs text-[#616764] leading-relaxed max-w-[230px]">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 3: SHOP BY CATEGORY — EXPLORE OUR EXQUISITE COLLECTION (DEEP EMERALD BAND) */}
+      <section className="bg-[#02241B] text-white py-14 sm:py-16">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-9">
+          <div className="text-center space-y-2">
+            <p className="inline-flex items-center gap-3 text-[11px] font-semibold tracking-[0.2em] uppercase text-[#E5C890]">
+              <span className="w-5 h-px bg-[#C7A66B]" aria-hidden="true" />
+              <span>Shop by Category</span>
+              <span className="w-5 h-px bg-[#C7A66B]" aria-hidden="true" />
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-normal text-white">
+              Explore Our Exquisite Collection
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            {categoryCards.map((cat) => (
+              <button
+                key={cat.label}
+                type="button"
+                onClick={cat.onClick}
+                className="group text-left bg-[#0C352A] border border-white/15 hover:border-[#C7A66B] transition-all duration-200 hover:-translate-y-0.5 overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C890]"
+              >
+                <div className={`aspect-square w-full overflow-hidden ${cat.bgClass}`}>
+                  <img
+                    src={cat.image}
+                    alt={`${cat.label} fine jewelry collection`}
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-full ${cat.imgClass} transition-transform duration-300 group-hover:scale-105`}
+                  />
+                </div>
+                <div className="px-3 py-3 bg-[#093227] flex items-center justify-center gap-1.5 text-xs font-medium text-white group-hover:text-[#F2DCAD] transition-colors">
+                  <span className="font-serif text-sm tracking-[0.02em]">{cat.label}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#C7A66B] transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4: HOW VIRTUAL CONSULTATION WORKS */}
+      <section className="bg-white py-14 sm:py-20 border-b border-[#EFECE6]">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left: 4-Step Luxury Process */}
+            <div className="lg:col-span-7 space-y-8">
+              <div className="space-y-2">
+                <p className="inline-flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.18em] uppercase text-[#8A6D3B]">
+                  <span className="w-5 h-px bg-[#C7A66B]" aria-hidden="true" />
+                  <span>How Virtual Consultation Works</span>
+                  <span className="w-5 h-px bg-[#C7A66B]" aria-hidden="true" />
+                </p>
+                <h2 className="font-serif text-3xl sm:text-4xl font-normal text-[#00271E]">
+                  A Simple &amp; Luxurious Experience
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-2">
+                {[
+                  {
+                    num: '1',
+                    icon: CalendarIcon,
+                    title: 'Choose a Time',
+                    desc: 'Select a convenient date and time.',
+                  },
+                  {
+                    num: '2',
+                    icon: Video,
+                    title: 'Meet Our Expert',
+                    desc: 'Join a secure video call.',
+                  },
+                  {
+                    num: '3',
+                    icon: Gem,
+                    title: 'Explore Collections',
+                    desc: 'View and discuss our collection.',
+                  },
+                  {
+                    num: '4',
+                    icon: Check,
+                    title: 'Find Your Perfect Piece',
+                    desc: 'Make your selection with confidence.',
+                  },
+                ].map((step) => (
+                  <div key={step.num} className="flex flex-col items-center text-center space-y-2.5">
+                    <span className="w-7 h-7 rounded-full bg-[#00271E] text-white font-mono text-xs font-semibold flex items-center justify-center">
+                      {step.num}
+                    </span>
+                    <step.icon className="w-5 h-5 text-[#00271E]" strokeWidth={1.6} />
+                    <h3 className="text-xs sm:text-sm font-semibold text-[#00271E]">
+                      {step.title}
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-[#616764] leading-relaxed">
+                      {step.desc}
+                    </p>
                   </div>
                 ))}
               </div>
             </div>
-          )}
-        </div>
 
-        {/* Right Consultation Request Form */}
-        <div className="lg:col-span-7 bg-white border border-[#DEDCE2] p-6 sm:p-8">
-          {submittedRecord ? (
-            <div className="py-10 text-center space-y-4">
-              <div className="w-12 h-12 mx-auto bg-[#00271E] text-white flex items-center justify-center">
-                <Check className="w-6 h-6" />
+            {/* Right: Crisp Sunlit Salon Consultation Display */}
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden border border-[#E5DFD5] bg-[#FAF8F5] shadow-[0_14px_34px_rgba(0,39,30,0.08)]">
+                <img
+                  src={salonDisplayImg}
+                  alt="Private salon display featuring an emerald and diamond necklace, tablet preview of an emerald halo ring, and presentation box"
+                  referrerPolicy="no-referrer"
+                  className="w-full aspect-[16/10] object-cover"
+                />
               </div>
-              <h2 className="font-serif text-3xl text-[#00271E]">Consultation Request Received</h2>
-              <p className="text-sm text-[#717975] max-w-md mx-auto leading-relaxed">
-                Thank you, {submittedRecord.clientName}. Our senior gemologist will confirm your{' '}
-                <strong className="text-[#00271E]">{submittedRecord.jewelryType}</strong> session
-                for <span className="font-mono">{submittedRecord.preferredDate}</span> via email.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5: BOOK YOUR APPOINTMENT — INTERACTIVE 4-COLUMN LUXURY BOOKING MODULE */}
+      <section
+        id="book-appointment-section"
+        className="bg-[#F9F3EA] py-16 sm:py-20 border-b border-[#EAE0D0]"
+      >
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="text-center space-y-2">
+            <p className="inline-flex items-center gap-3 text-[11px] font-semibold tracking-[0.2em] uppercase text-[#8A6D3B]">
+              <span className="w-8 h-px bg-[#C7A66B]" aria-hidden="true" />
+              <span>Book Your Appointment</span>
+              <span className="w-8 h-px bg-[#C7A66B]" aria-hidden="true" />
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-normal text-[#00271E]">
+              A Simple &amp; Luxurious Experience
+            </h2>
+            <p className="text-xs sm:text-sm text-[#5C6360]">
+              Choose a time, meet our expert, and discover the perfect gemstone or jewellery.
+            </p>
+          </div>
+
+          {/* Main Elevated White Booking Card */}
+          <div className="bg-white border border-[#E6DCCB] shadow-[0_12px_36px_rgba(0,39,30,0.06)] p-6 sm:p-8 lg:p-9">
+            {confirmedBooking ? (
+              /* CRYSTAL-CLEAR APPOINTMENT CONFIRMATION SUCCESS STATE */
+              <div className="max-w-2xl mx-auto py-6 text-center space-y-6">
+                <div className="w-14 h-14 mx-auto rounded-full bg-[#15803D] text-white flex items-center justify-center">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+
+                <div className="space-y-2">
+                  <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#15803D] font-bold">
+                    Appointment Confirmed · Ref #{confirmedBooking.refCode}
+                  </p>
+                  <h3 className="font-serif text-3xl sm:text-4xl text-[#00271E]">
+                    Thank You, {confirmedBooking.name}!
+                  </h3>
+                  <p className="text-sm text-[#5C6360] leading-relaxed">
+                    Your private{' '}
+                    <strong className="text-[#00271E]">{confirmedBooking.consultationType}</strong>{' '}
+                    has been successfully scheduled. We have sent your private video consultation
+                    link and calendar invite to{' '}
+                    <strong className="text-[#00271E]">{confirmedBooking.email}</strong>.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#FAF8F5] border border-[#E6DCCB] p-5 text-left text-xs">
+                  <div>
+                    <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[#8A6D3B]">
+                      Date &amp; Time
+                    </p>
+                    <p className="font-semibold text-[#00271E] mt-1">
+                      {confirmedBooking.dateLabel}
+                    </p>
+                    <p className="font-mono text-[#00271E]">{confirmedBooking.timeSlot}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[#8A6D3B]">
+                      Consultation
+                    </p>
+                    <p className="font-semibold text-[#00271E] mt-1">
+                      {confirmedBooking.consultationType}
+                    </p>
+                    <p className="text-[#15803D] font-medium">Complimentary 1-on-1</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[#8A6D3B]">
+                      Contact
+                    </p>
+                    <p className="font-semibold text-[#00271E] mt-1">{confirmedBooking.phone}</p>
+                    <p className="text-[#616764] truncate">{confirmedBooking.email}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmedBooking(null)}
+                    className="px-6 py-3 bg-[#00271E] text-white text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#143D33] transition-colors cursor-pointer"
+                  >
+                    Book Another Appointment
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('account')}
+                    className="px-6 py-3 border border-[#00271E] text-[#00271E] text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+                  >
+                    View in My Profile
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* 4-COLUMN INTERACTIVE BOOKING GRID MATCHING REFERENCE SCREENSHOT 3 */
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 lg:divide-x divide-[#ECE6DC]">
+                {/* Column 1: Virtual Consultation Video Preview */}
+                <div className="lg:col-span-3 lg:pr-7 flex flex-col justify-between space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => setVideoModalOpen(true)}
+                    aria-label="Watch our virtual consultation preview"
+                    className="group relative w-full aspect-square overflow-hidden bg-[#061A15] border border-[#DEDCE2] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00271E]"
+                  >
+                    <img
+                      src={videoRingThumbImg}
+                      alt="Emerald three-stone diamond ring preview for virtual consultation"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                      <span className="w-12 h-12 rounded-full bg-[#00271E]/90 border-2 border-[#E5C890] text-[#F2DCAD] flex items-center justify-center shadow-lg transition-transform group-hover:scale-110">
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setVideoModalOpen(true)}
+                    className="inline-flex items-center justify-center gap-2 py-2.5 border-b border-[#E6DCCB] text-xs font-semibold text-[#00271E] hover:text-[#8A6D3B] transition-colors cursor-pointer"
+                  >
+                    <span className="w-4 h-4 rounded-full bg-[#00271E] text-white inline-flex items-center justify-center">
+                      <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
+                    </span>
+                    <span>Watch Our Virtual Consultation</span>
+                  </button>
+                </div>
+
+                {/* Column 2: Step 1 — Interactive Monthly Calendar */}
+                <div className="lg:col-span-3 lg:px-7 space-y-5">
+                  <div className="flex flex-col items-center text-center space-y-1.5">
+                    <span className="w-6 h-6 rounded-full bg-[#00271E] text-white font-mono text-[11px] font-semibold flex items-center justify-center">
+                      1
+                    </span>
+                    <CalendarIcon className="w-4 h-4 text-[#00271E]" strokeWidth={1.7} />
+                    <h3 className="font-serif text-lg font-medium text-[#00271E]">Choose a Time</h3>
+                    <p className="text-[11px] text-[#616764]">
+                      Select a convenient date and time.
+                    </p>
+                  </div>
+
+                  <div className="pt-1 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={handlePrevMonth}
+                        aria-label="Previous month"
+                        className="w-7 h-7 flex items-center justify-center text-[#00271E] hover:bg-[#F5F0E6] cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span className="text-xs font-semibold text-[#00271E]">
+                        {MONTH_NAMES[calMonth]} {calYear}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleNextMonth}
+                        aria-label="Next month"
+                        className="w-7 h-7 flex items-center justify-center text-[#00271E] hover:bg-[#F5F0E6] cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1 text-center">
+                      {WEEKDAYS.map((day) => (
+                        <span
+                          key={day}
+                          className="text-[10px] font-semibold text-[#717975] py-1"
+                        >
+                          {day}
+                        </span>
+                      ))}
+                      {calendarCells.map((dayNum, idx) =>
+                        dayNum === null ? (
+                          <span key={`empty-${idx}`} className="h-7" />
+                        ) : (
+                          <button
+                            key={dayNum}
+                            type="button"
+                            onClick={() => setSelectedDay(dayNum)}
+                            className={`h-7 text-xs font-mono tabular-nums transition-colors cursor-pointer ${
+                              selectedDay === dayNum
+                                ? 'bg-[#00271E] text-white font-bold'
+                                : 'text-[#2F3033] hover:bg-[#F5F0E6]'
+                            }`}
+                          >
+                            {dayNum}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Column 3: Step 2 — Meet Our Expert & Time Slot Grid */}
+                <div className="lg:col-span-3 lg:px-7 space-y-5">
+                  <div className="flex flex-col items-center text-center space-y-1.5">
+                    <span className="w-6 h-6 rounded-full bg-[#00271E] text-white font-mono text-[11px] font-semibold flex items-center justify-center">
+                      2
+                    </span>
+                    <Video className="w-4 h-4 text-[#00271E]" strokeWidth={1.7} />
+                    <h3 className="font-serif text-lg font-medium text-[#00271E]">
+                      Meet Our Expert
+                    </h3>
+                    <p className="text-[11px] text-[#616764]">Join a secure video call.</p>
+                  </div>
+
+                  <div className="space-y-2.5 pt-1">
+                    <p className="text-xs font-semibold text-[#00271E]">Select Time</p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {TIME_SLOTS.map((slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => setSelectedTime(slot)}
+                          className={`py-2.5 px-2 text-xs font-mono tabular-nums border transition-colors cursor-pointer ${
+                            selectedTime === slot
+                              ? 'bg-[#00271E] text-white border-[#00271E] font-semibold'
+                              : 'bg-white text-[#2F3033] border-[#DEDCE2] hover:border-[#00271E]'
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[#717975] pt-1">
+                      Selected:{' '}
+                      <span className="font-semibold text-[#00271E]">
+                        {MONTH_NAMES[calMonth]} {selectedDay}, {calYear} · {selectedTime}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Column 4: Step 3 — Explore Collections & Request Form */}
+                <form
+                  onSubmit={handleSubmitAppointment}
+                  className="lg:col-span-3 lg:pl-7 space-y-3.5"
+                >
+                  <div className="flex flex-col items-center text-center space-y-1.5 pb-1">
+                    <span className="w-6 h-6 rounded-full bg-[#00271E] text-white font-mono text-[11px] font-semibold flex items-center justify-center">
+                      3
+                    </span>
+                    <Gem className="w-4 h-4 text-[#00271E]" strokeWidth={1.7} />
+                    <h3 className="font-serif text-lg font-medium text-[#00271E]">
+                      Explore Collections
+                    </h3>
+                    <p className="text-[11px] text-[#616764]">
+                      View and discuss our collection.
+                    </p>
+                  </div>
+
+                  {formError && (
+                    <div className="p-2.5 bg-[#FFDAD6] border border-[#BA1A1A] text-[11px] text-[#BA1A1A] font-medium">
+                      {formError}
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="appt-type"
+                      className="block text-[11px] font-semibold text-[#00271E] mb-1"
+                    >
+                      Consultation Type *
+                    </label>
+                    <select
+                      id="appt-type"
+                      value={consultationLabel}
+                      onChange={(e) => setConsultationLabel(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-[#D8D3C9] text-xs text-[#2F3033] focus:outline-none focus:border-[#00271E]"
+                    >
+                      {CONSULTATION_TYPES.map((ct) => (
+                        <option key={ct.label} value={ct.label}>
+                          {ct.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="appt-name"
+                      className="block text-[11px] font-semibold text-[#00271E] mb-1"
+                    >
+                      Full Name *
+                    </label>
+                    <input
+                      id="appt-name"
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Your Name"
+                      className="w-full px-3 py-2 bg-white border border-[#D8D3C9] text-xs text-[#2F3033] focus:outline-none focus:border-[#00271E]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="appt-email"
+                      className="block text-[11px] font-semibold text-[#00271E] mb-1"
+                    >
+                      Email Address *
+                    </label>
+                    <input
+                      id="appt-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full px-3 py-2 bg-white border border-[#D8D3C9] text-xs text-[#2F3033] focus:outline-none focus:border-[#00271E]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="appt-phone"
+                      className="block text-[11px] font-semibold text-[#00271E] mb-1"
+                    >
+                      Phone Number *
+                    </label>
+                    <input
+                      id="appt-phone"
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+1 (555) 123-4567"
+                      className="w-full px-3 py-2 bg-white border border-[#D8D3C9] text-xs text-[#2F3033] focus:outline-none focus:border-[#00271E]"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full py-3 px-4 bg-[#00271E] text-white text-xs font-semibold tracking-[0.04em] hover:bg-[#143D33] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <span>
+                      {submitting ? 'Confirming Appointment...' : 'Request My Appointment'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 6: FEATURED COLLECTION ("TIMELESS ELEGANCE") + FREQUENTLY ASKED QUESTIONS */}
+      <section className="bg-[#F9F9FB] py-16 sm:py-20">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            {/* Left Intro */}
+            <div className="lg:col-span-3 space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-4 h-px bg-[#8A6D3B]" aria-hidden="true" />
+                <span className="text-[10px] font-semibold tracking-[0.18em] uppercase text-[#8A6D3B]">
+                  Featured Collection
+                </span>
+              </div>
+              <h2 className="font-serif text-3xl font-normal text-[#00271E] leading-tight">
+                Timeless Elegance
+              </h2>
+              <p className="text-xs text-[#5C6360] leading-relaxed">
+                Discover our curated selection of rare gemstones and exquisite jewellery.
               </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => onFilterJewelry('All', false)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#00271E] text-white text-xs font-semibold hover:bg-[#143D33] transition-colors cursor-pointer"
+                >
+                  <span>Explore Collection</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Center: 3 High-Clarity Showcase Pieces (Clickable to Product Detail Page) */}
+            <div className="lg:col-span-5 grid grid-cols-3 gap-3.5">
+              {[
+                {
+                  img: videoRingThumbImg,
+                  gem: featuredGems.emerald,
+                  label: 'Colombian Emerald Ring',
+                },
+                {
+                  img: featuredRubyImg,
+                  gem: featuredGems.ruby,
+                  label: 'Burmese Ruby Ring',
+                },
+                {
+                  img: featuredSapphireImg,
+                  gem: featuredGems.sapphire,
+                  label: 'Ceylon Sapphire Halo Ring',
+                },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => onInspectGem(item.gem)}
+                  aria-label={`Inspect ${item.label}`}
+                  className="group aspect-square overflow-hidden border border-[#E2DDD4] bg-white hover:border-[#00271E] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                >
+                  <img
+                    src={item.img}
+                    alt={item.label}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </button>
+              ))}
+            </div>
+
+            {/* Right: Frequently Asked Questions Accordion */}
+            <div className="lg:col-span-4 space-y-3">
+              <h3 className="font-serif text-2xl font-normal text-[#00271E]">
+                Frequently Asked Questions
+              </h3>
+              <div className="divide-y divide-[#DDD8CE] border-t border-b border-[#DDD8CE]">
+                {FAQ_ITEMS.map((item, idx) => {
+                  const isOpen = openFaqIndex === idx;
+                  return (
+                    <div key={item.q} className="py-3">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        aria-expanded={isOpen}
+                        className="w-full flex items-center justify-between gap-3 text-left text-xs sm:text-[13px] font-medium text-[#00271E] hover:text-[#8A6D3B] transition-colors cursor-pointer"
+                      >
+                        <span>{item.q}</span>
+                        {isOpen ? (
+                          <Minus className="w-3.5 h-3.5 shrink-0 text-[#8A6D3B]" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5 shrink-0 text-[#00271E]" />
+                        )}
+                      </button>
+                      {isOpen && (
+                        <p className="mt-2.5 text-xs text-[#5C6360] leading-relaxed pr-5">
+                          {item.a}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* VIRTUAL CONSULTATION PREVIEW LIGHTBOX (When clicking Play Video) */}
+      {videoModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#00271E]/75 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Virtual consultation preview"
+          onClick={() => setVideoModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-white border border-[#DEDCE2] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[#EFEDF1] flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8A6D3B]">
+                  Live Gemologist Session Preview
+                </p>
+                <h3 className="font-serif text-2xl text-[#00271E]">
+                  Inside Your 1-on-1 Virtual Consultation
+                </h3>
+              </div>
               <button
                 type="button"
-                onClick={() => setSubmittedRecord(null)}
-                className="mt-4 px-6 py-2.5 border border-[#00271E] text-xs font-medium uppercase tracking-[0.06em] hover:bg-[#00271E] hover:text-white transition-colors cursor-pointer"
+                onClick={() => setVideoModalOpen(false)}
+                aria-label="Close preview"
+                className="w-9 h-9 border border-[#DEDCE2] flex items-center justify-center text-[#00271E] hover:bg-[#EFEDF1] cursor-pointer"
               >
-                Submit Another Request
+                <X className="w-4 h-4" />
               </button>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <h2 className="font-serif text-2xl text-[#00271E]">Request Private Appointment</h2>
-                <p className="text-xs text-[#717975] mt-1">
-                  {user
-                    ? 'Saved directly to your Gemstone client account.'
-                    : 'You will be prompted to sign in with Google so your bespoke brief is stored securely.'}
+
+            <div className="p-6 space-y-4">
+              <GemstoneVideoPlayer gem={featuredGems.emerald} className="w-full" />
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-[#5C6360] max-w-md">
+                  Inspect vivid emeralds, diamonds, sapphires, and rubies under calibrated daylight
+                  loupes live with our graduate gemologists.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoModalOpen(false);
+                    scrollToBooking();
+                  }}
+                  className="px-5 py-2.5 bg-[#00271E] text-white text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#143D33] cursor-pointer"
+                >
+                  Reserve Your Time Slot
+                </button>
               </div>
-
-              {formError && (
-                <div className="p-3 bg-[#FFDAD6] border border-[#BA1A1A] text-xs text-[#BA1A1A]">
-                  {formError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="bespoke-name" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                    Full Name
-                  </label>
-                  <input
-                    id="bespoke-name"
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={clientName}
-                    onChange={(e) => setClientName(e.target.value)}
-                    placeholder="Amara Siddiqui"
-                    className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm focus:outline-none focus:border-[#00271E] min-h-[44px]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="bespoke-email" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                    Email Address
-                  </label>
-                  <input
-                    id="bespoke-email"
-                    type="email"
-                    required
-                    maxLength={160}
-                    value={clientEmail}
-                    onChange={(e) => setClientEmail(e.target.value)}
-                    placeholder="client@example.com"
-                    className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm focus:outline-none focus:border-[#00271E] min-h-[44px]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="bespoke-phone" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                    Phone / WhatsApp
-                  </label>
-                  <input
-                    id="bespoke-phone"
-                    type="tel"
-                    required
-                    maxLength={30}
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
-                    placeholder="+1 (212) 555-0194"
-                    className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm focus:outline-none focus:border-[#00271E] min-h-[44px]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="bespoke-date" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                    Preferred Date
-                  </label>
-                  <input
-                    id="bespoke-date"
-                    type="date"
-                    required
-                    value={preferredDate}
-                    onChange={(e) => setPreferredDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm font-mono focus:outline-none focus:border-[#00271E] min-h-[44px]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="bespoke-type" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                    Creation Type
-                  </label>
-                  <select
-                    id="bespoke-type"
-                    value={jewelryType}
-                    onChange={(e) =>
-                      setJewelryType(e.target.value as ConsultationDoc['jewelryType'])
-                    }
-                    className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm focus:outline-none focus:border-[#00271E] min-h-[44px]"
-                  >
-                    {JEWELRY_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="bespoke-budget" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                    Target Investment Range
-                  </label>
-                  <select
-                    id="bespoke-budget"
-                    value={budgetRange}
-                    onChange={(e) =>
-                      setBudgetRange(e.target.value as ConsultationDoc['budgetRange'])
-                    }
-                    className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm font-mono focus:outline-none focus:border-[#00271E] min-h-[44px]"
-                  >
-                    {BUDGET_RANGES.map((range) => (
-                      <option key={range} value={range}>
-                        {range}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="bespoke-stone" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                  Gemstone &amp; Origin Preference
-                </label>
-                <input
-                  id="bespoke-stone"
-                  type="text"
-                  maxLength={80}
-                  value={gemstonePreference}
-                  onChange={(e) => setGemstonePreference(e.target.value)}
-                  placeholder="e.g. 2.5ct Unheated Ceylon Sapphire, Muzo Emerald, or Pigeon Blood Ruby"
-                  className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm focus:outline-none focus:border-[#00271E] min-h-[44px]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="bespoke-notes" className="block text-xs font-medium text-[#00271E] mb-1.5">
-                  Design Inspiration &amp; Notes
-                </label>
-                <textarea
-                  id="bespoke-notes"
-                  rows={4}
-                  maxLength={800}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Share desired cut, metal preference, occasion timeline, or heirloom stone details..."
-                  className="w-full px-3.5 py-2.5 bg-[#FAF9FD] border border-[#DEDCE2] text-sm focus:outline-none focus:border-[#00271E]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 bg-[#00271E] text-white text-xs font-medium uppercase tracking-[0.06em] hover:bg-[#143D33] transition-colors cursor-pointer min-h-[44px] disabled:opacity-50"
-              >
-                <Calendar className="w-4 h-4" />
-                <span>{submitting ? 'Submitting Request...' : 'Confirm Private Consultation'}</span>
-              </button>
-            </form>
-          )}
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }

@@ -59,10 +59,14 @@ import {
 } from '../data/catalog';
 import type { ActivePage } from './Navbar';
 
+import type { SettingKind } from '../data/settingsCatalog';
+
 export interface MegaMenuActions {
   onNavigate: (page: ActivePage) => void;
   onFilterGemstone: (type: GemstoneType | 'All', shape?: string, search?: string) => void;
   onFilterJewelry: (category: JewelryCategory | 'All') => void;
+  onFilterGifts: (category: JewelryCategory | 'All') => void;
+  onOpenSettingsKind: (kind: SettingKind) => void;
   onOpenJournal: () => void;
 }
 
@@ -79,7 +83,7 @@ interface MenuLinkItem {
  * 1. DIAMONDS MEGA-MENU (4-Column Layout with Icons & Portrait Feature Card)
  * ============================================================================ */
 export function DiamondsMegaMenu({ actions }: { actions: MegaMenuActions }) {
-  const { onNavigate, onFilterGemstone, onFilterJewelry, onOpenJournal } = actions;
+  const { onNavigate, onFilterGemstone, onFilterJewelry, onOpenSettingsKind, onOpenJournal } = actions;
 
   const looseDiamonds: MenuLinkItem[] = [
     { label: 'Loose Natural Diamonds', icon: Gem, onClick: () => onFilterGemstone('Diamond', 'All', 'Natural') },
@@ -98,25 +102,25 @@ export function DiamondsMegaMenu({ actions }: { actions: MegaMenuActions }) {
   ];
 
   const makeOwnRing: MenuLinkItem[] = [
-    { label: 'Start with a Ring Setting', icon: Circle, onClick: () => onNavigate('builder') },
-    { label: 'Start with a Lab Diamond', icon: Gem, onClick: () => onNavigate('builder') },
-    { label: 'Start with a Lab Color Diamond', icon: Gem, goldIcon: true, onClick: () => onNavigate('builder') },
-    { label: 'Start with a Natural Diamond', icon: Gem, onClick: () => onNavigate('builder') },
-    { label: 'Start with a Natural Color Diamond', icon: Gem, goldIcon: true, onClick: () => onNavigate('builder') },
+    { label: 'Start with a Ring Setting', icon: Circle, onClick: () => onOpenSettingsKind('ring') },
+    { label: 'Start with a Lab Diamond', icon: Gem, onClick: () => onFilterGemstone('Diamond', 'All', 'Lab') },
+    { label: 'Start with a Lab Color Diamond', icon: Gem, goldIcon: true, onClick: () => onFilterGemstone('Diamond', 'All', 'Fancy') },
+    { label: 'Start with a Natural Diamond', icon: Gem, onClick: () => onFilterGemstone('Diamond', 'All', 'Natural') },
+    { label: 'Start with a Natural Color Diamond', icon: Gem, goldIcon: true, onClick: () => onFilterGemstone('Diamond', 'All', 'Fancy') },
   ];
 
   const makeOwnEarrings: MenuLinkItem[] = [
     { label: 'Start with an Earring Setting', icon: Sparkles, onClick: () => onFilterJewelry('Earrings') },
-    { label: 'Start with a Lab Diamond', icon: Gem, onClick: () => onFilterJewelry('Earrings') },
-    { label: 'Start with a Natural Diamond', icon: Gem, onClick: () => onFilterJewelry('Earrings') },
+    { label: 'Start with a Lab Diamond', icon: Gem, onClick: () => onFilterGemstone('Diamond', 'All', 'Lab') },
+    { label: 'Start with a Natural Diamond', icon: Gem, onClick: () => onFilterGemstone('Diamond', 'All', 'Natural') },
   ];
 
   const makeOwnPendant: MenuLinkItem[] = [
-    { label: 'Start with a Pendant Setting', icon: Award, onClick: () => onFilterJewelry('Necklaces') },
-    { label: 'Start with a Lab Diamond', icon: Gem, onClick: () => onFilterJewelry('Necklaces') },
-    { label: 'Start with a Lab Color Diamond', icon: Gem, goldIcon: true, onClick: () => onFilterJewelry('Necklaces') },
-    { label: 'Start with a Natural Diamond', icon: Gem, onClick: () => onFilterJewelry('Necklaces') },
-    { label: 'Start with a Natural Color Diamond', icon: Gem, goldIcon: true, onClick: () => onFilterJewelry('Necklaces') },
+    { label: 'Start with a Pendant Setting', icon: Award, onClick: () => onOpenSettingsKind('pendant') },
+    { label: 'Start with a Lab Diamond', icon: Gem, onClick: () => onFilterGemstone('Diamond', 'All', 'Lab') },
+    { label: 'Start with a Lab Color Diamond', icon: Gem, goldIcon: true, onClick: () => onFilterGemstone('Diamond', 'All', 'Fancy') },
+    { label: 'Start with a Natural Diamond', icon: Gem, onClick: () => onFilterGemstone('Diamond', 'All', 'Natural') },
+    { label: 'Start with a Natural Color Diamond', icon: Gem, goldIcon: true, onClick: () => onFilterGemstone('Diamond', 'All', 'Fancy') },
   ];
 
   const presetJewelry: MenuLinkItem[] = [
@@ -629,7 +633,7 @@ type GiftsTabKey =
   | 'guides';
 
 export function GiftsMegaMenu({ actions }: { actions: MegaMenuActions }) {
-  const { onNavigate, onFilterGemstone, onFilterJewelry, onOpenJournal } = actions;
+  const { onNavigate, onFilterGemstone, onFilterGifts: onFilterJewelry, onOpenJournal } = actions;
   const [activeTab, setActiveTab] = useState<GiftsTabKey>('top');
 
   const sidebarTabs: { key: GiftsTabKey; label: string; guideTitle: string; guideSub: string; guideImage: string }[] = [
