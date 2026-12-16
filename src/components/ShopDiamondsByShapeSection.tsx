@@ -106,8 +106,18 @@ export function ShopDiamondsByShapeSection({
   const activeShape =
     DIAMOND_SHAPES.find((shape) => shape.id === selectedId) ?? DIAMOND_SHAPES[0];
 
+  const handleShapeClick = (shape: DiamondShapeItem) => {
+    setSelectedId(shape.id);
+    const isDesktopHover =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 1024px) and (hover: hover)').matches;
+    if (isDesktopHover) {
+      onFilterDiamondShape('Diamond', shape.vaultShapeFilter);
+    }
+  };
+
   return (
-    <section className="bg-white border-b border-[#DEDCE2] py-16 lg:py-20">
+    <section className="bg-white border-b border-[#DEDCE2] py-14 sm:py-16 lg:py-20">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Heading + Live Solitaire Diamond Ring Preview */}
@@ -121,7 +131,7 @@ export function ShopDiamondsByShapeSection({
               type="button"
               onClick={() => onFilterDiamondShape('Diamond', activeShape.vaultShapeFilter)}
               aria-label={`Explore ${activeShape.label} Solitaire Diamond Rings`}
-              className="group relative w-full max-w-[290px] sm:max-w-[310px] aspect-square bg-white overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00271E]"
+              className="group relative w-full max-w-[270px] sm:max-w-[310px] aspect-square bg-white overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00271E]"
             >
               {DIAMOND_SHAPES.map((item) => {
                 const isCurrent = item.id === activeShape.id;
@@ -150,7 +160,7 @@ export function ShopDiamondsByShapeSection({
             <button
               type="button"
               onClick={() => onFilterDiamondShape('Diamond', activeShape.vaultShapeFilter)}
-              className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-[#00271E] hover:text-[#765A2B] transition-colors cursor-pointer"
+              className="mt-4 inline-flex items-center justify-center gap-2 bg-[#00271E] hover:bg-[#143D33] active:bg-[#001D16] text-white px-6 py-3 rounded-sm text-[11px] font-bold tracking-[0.1em] uppercase transition-colors cursor-pointer min-h-[44px] shadow-xs"
             >
               <span>Shop {activeShape.label} Diamonds</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -159,10 +169,13 @@ export function ShopDiamondsByShapeSection({
 
           {/* Right Column: 5x2 Grid of 10 Crystal-Clear Loose Diamond Cuts */}
           <div className="lg:col-span-8">
+            <p className="lg:hidden text-[11px] font-mono tracking-[0.12em] uppercase text-[#717975] text-center mb-5">
+              Tap any shape to preview on the ring
+            </p>
             <div
               role="list"
               aria-label="Shop diamonds by shape"
-              className="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-8 sm:gap-y-10"
+              className="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-6 sm:gap-y-10"
             >
               {DIAMOND_SHAPES.map((shape) => {
                 const isSelected = shape.id === activeShape.id;
@@ -172,12 +185,12 @@ export function ShopDiamondsByShapeSection({
                     type="button"
                     onMouseEnter={() => setSelectedId(shape.id)}
                     onFocus={() => setSelectedId(shape.id)}
-                    onClick={() => {
-                      setSelectedId(shape.id);
-                      onFilterDiamondShape('Diamond', shape.vaultShapeFilter);
-                    }}
-                    aria-label={`Preview and shop ${shape.label} diamonds`}
-                    className="group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00271E] py-1.5"
+                    onClick={() => handleShapeClick(shape)}
+                    aria-pressed={isSelected}
+                    aria-label={`Preview ${shape.label} diamond ring`}
+                    className={`group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00271E] py-2 px-1.5 rounded-sm transition-colors ${
+                      isSelected ? 'bg-[#F4F6F5] lg:bg-transparent' : 'hover:bg-[#FAF9FD] lg:hover:bg-transparent'
+                    }`}
                   >
                     <div className="h-[68px] sm:h-[74px] flex items-center justify-center">
                       <img

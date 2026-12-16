@@ -153,14 +153,6 @@ export function HomeView({
   const [prevSceneIndex, setPrevSceneIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
 
-  const selectScene = (nextIdx: number) => {
-    setSceneIndex((curr) => {
-      if (curr === nextIdx) return curr;
-      setPrevSceneIndex(curr);
-      return nextIdx;
-    });
-  };
-
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
@@ -179,89 +171,98 @@ export function HomeView({
     <div className="bg-[#FAF9FD]">
       {/* Section 1: Cinematic Multi-Scene Atelier Film Hero Banner */}
       <section
-        className={`relative overflow-hidden min-h-[540px] lg:min-h-[620px] flex items-center transition-colors duration-700 ${
-          isLightScene ? 'bg-[#F3EFE9] text-[#00271E]' : 'bg-[#040A08] text-white'
+        className={`relative overflow-hidden flex flex-col lg:block lg:min-h-[620px] transition-colors duration-700 ${
+          isLightScene
+            ? 'bg-[#F3EFE9] text-[#00271E]'
+            : 'bg-[#06291E] lg:bg-[#040A08] text-white'
         }`}
       >
-        {/* Crystal-Clear Crossfading Studio Frames with Smooth Dolly-In Approach & Facet Sparkles */}
-        {ATELIER_FILM_SCENES.map((scene, idx) => {
-          const isCurrent = idx === sceneIndex;
-          const isExiting = idx === prevSceneIndex;
-          const sceneLight = scene.tone === 'light';
-          return (
-            <div
-              key={scene.id}
-              aria-hidden={!isCurrent}
-              className={`absolute inset-0 overflow-hidden transition-opacity duration-1000 ease-out ${
-                isCurrent ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
-              }`}
-            >
-              <img
-                src={scene.imageUrl}
-                alt={scene.title}
-                referrerPolicy="no-referrer"
-                decoding="sync"
-                className={`w-full h-full object-cover ${scene.objectPosition} ${scene.originClass} contrast-[1.03] saturate-[1.05] ${
-                  isCurrent || isExiting ? 'animate-banner-approach' : ''
-                } ${!isPlaying ? 'banner-motion-paused' : ''}`}
-              />
-
-              {/* Optical Diamond/Gemstone Sparkle Glints & Soft Studio Spotlight Sweep */}
-              {isCurrent && (
-                <BannerSparkleOverlay
-                  points={scene.sparkles}
-                  paused={!isPlaying}
-                  tone={scene.tone}
-                  showSweep
-                />
-              )}
-
-              {/* Localized left-side text scrim only—leaves the gemstone & jewelry subject 100% untouched and crystal-clear */}
-              {sceneLight ? (
-                <div className="absolute inset-y-0 left-0 z-[3] w-full lg:w-[54%] bg-gradient-to-r from-[#FAF9FD]/95 via-[#FAF9FD]/75 via-60% to-transparent" />
-              ) : (
-                <div className="absolute inset-y-0 left-0 z-[3] w-full lg:w-[46%] bg-gradient-to-r from-[#040A08]/65 via-[#040A08]/25 via-60% to-transparent" />
-              )}
-              {/* Minimal bottom edge gradient strictly behind the reel scene switcher */}
+        {/* Top Unobstructed Image Stage on Mobile/Tablet (< lg), Full-Bleed Background on Desktop (lg+) */}
+        <div
+          className={`relative w-full h-[270px] sm:h-[360px] md:h-[420px] lg:h-auto lg:static overflow-hidden shrink-0 ${
+            isLightScene ? 'bg-[#F3EFE9]' : 'bg-[#040A08]'
+          }`}
+        >
+          {/* Crystal-Clear Crossfading Studio Frames with Smooth Dolly-In Approach & Facet Sparkles */}
+          {ATELIER_FILM_SCENES.map((scene, idx) => {
+            const isCurrent = idx === sceneIndex;
+            const isExiting = idx === prevSceneIndex;
+            const sceneLight = scene.tone === 'light';
+            return (
               <div
-                className={`absolute inset-x-0 bottom-0 z-[3] h-24 bg-gradient-to-t ${
-                  sceneLight ? 'from-[#FAF9FD]/85 via-[#FAF9FD]/35 to-transparent' : 'from-[#040A08]/65 to-transparent'
+                key={scene.id}
+                aria-hidden={!isCurrent}
+                className={`absolute inset-0 overflow-hidden transition-opacity duration-1000 ease-out ${
+                  isCurrent ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
                 }`}
-              />
-            </div>
-          );
-        })}
+              >
+                <img
+                  src={scene.imageUrl}
+                  alt={scene.title}
+                  referrerPolicy="no-referrer"
+                  decoding="sync"
+                  className={`w-full h-full object-cover ${scene.objectPosition} ${scene.originClass} contrast-[1.03] saturate-[1.05] ${
+                    isCurrent || isExiting ? 'animate-banner-approach' : ''
+                  } ${!isPlaying ? 'banner-motion-paused' : ''}`}
+                />
 
-        {/* Hero Foreground Content */}
-        <div className="relative z-10 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
+                {/* Optical Diamond/Gemstone Sparkle Glints & Soft Studio Spotlight Sweep */}
+                {isCurrent && (
+                  <BannerSparkleOverlay
+                    points={scene.sparkles}
+                    paused={!isPlaying}
+                    tone={scene.tone}
+                    showSweep
+                  />
+                )}
+
+                {/* Desktop-only left-side text scrim—leaves mobile image 100% crisp and desktop gemstone subject untouched */}
+                {sceneLight ? (
+                  <div className="hidden lg:block absolute inset-y-0 left-0 z-[3] w-[54%] bg-gradient-to-r from-[#FAF9FD]/95 via-[#FAF9FD]/75 via-60% to-transparent" />
+                ) : (
+                  <div className="hidden lg:block absolute inset-y-0 left-0 z-[3] w-[46%] bg-gradient-to-r from-[#040A08]/65 via-[#040A08]/25 via-60% to-transparent" />
+                )}
+                {/* Desktop-only minimal bottom edge gradient strictly behind the reel scene switcher */}
+                <div
+                  className={`hidden lg:block absolute inset-x-0 bottom-0 z-[3] h-24 bg-gradient-to-t ${
+                    sceneLight ? 'from-[#FAF9FD]/85 via-[#FAF9FD]/35 to-transparent' : 'from-[#040A08]/65 to-transparent'
+                  }`}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Hero Foreground Content — Below Image on Mobile/Tablet (< lg), Overlaid Left on Desktop (lg+) */}
+        <div className="relative z-10 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-24 lg:min-h-[620px] lg:flex lg:flex-col lg:justify-center">
           <div className="max-w-xl">
             <p
-              className={`text-[11px] sm:text-xs font-mono tracking-[0.18em] uppercase mb-4 transition-colors duration-500 ${
+              className={`text-[11px] sm:text-xs font-mono tracking-[0.18em] uppercase mb-3 sm:mb-4 transition-colors duration-500 ${
                 isLightScene ? 'text-[#765A2B]' : 'text-[#A5CFC1]'
               }`}
             >
               {activeScene.kicker}
             </p>
             <h1
-              className={`font-serif text-[clamp(3rem,5.5vw,4.75rem)] leading-[1.04] font-normal mb-5 transition-colors duration-500 ${
+              className={`font-serif text-[34px] sm:text-[44px] lg:text-[clamp(3rem,5.5vw,4.75rem)] leading-[1.06] lg:leading-[1.04] font-normal mb-4 lg:mb-5 transition-colors duration-500 ${
                 isLightScene ? 'text-[#00271E]' : 'text-white'
               }`}
             >
               {activeScene.title}
             </h1>
             <p
-              className={`text-[15px] sm:text-base leading-[1.7] max-w-[46ch] mb-9 transition-colors duration-500 ${
+              className={`text-[14px] sm:text-[15px] lg:text-base leading-[1.68] lg:leading-[1.7] max-w-[46ch] mb-7 lg:mb-9 transition-colors duration-500 ${
                 isLightScene ? 'text-[#2F3033]' : 'text-white/90'
               }`}
             >
               {activeScene.description}
             </p>
 
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={() => onFilterGemstone(activeScene.gemType)}
-                className={`px-7 py-3.5 text-white text-[11px] font-bold tracking-[0.12em] uppercase transition-colors cursor-pointer whitespace-nowrap min-h-[46px] ${
+                className={`px-6 lg:px-7 py-3.5 text-white text-[11px] font-bold tracking-[0.12em] uppercase transition-colors cursor-pointer whitespace-nowrap min-h-[46px] text-center ${
                   isLightScene
                     ? 'bg-[#00271E] hover:bg-[#143D33]'
                     : 'bg-[#765A2B] hover:bg-[#9B7846]'
@@ -272,7 +273,7 @@ export function HomeView({
               <button
                 type="button"
                 onClick={() => onNavigate('builder')}
-                className={`px-7 py-3.5 border text-[11px] font-bold tracking-[0.12em] uppercase transition-colors cursor-pointer whitespace-nowrap min-h-[46px] ${
+                className={`px-6 lg:px-7 py-3.5 border text-[11px] font-bold tracking-[0.12em] uppercase transition-colors cursor-pointer whitespace-nowrap min-h-[46px] text-center ${
                   isLightScene
                     ? 'border-[#00271E] bg-white/85 text-[#00271E] hover:bg-[#00271E] hover:text-white'
                     : 'border-white/70 hover:border-white hover:bg-white/10 text-white'
@@ -283,56 +284,12 @@ export function HomeView({
             </div>
           </div>
 
-          {/* Bottom Reel Scene Switcher & Atelier Film Play/Pause Control */}
+          {/* Atelier Film Play/Pause Control */}
           <div
-            className={`mt-12 lg:mt-16 pt-6 border-t flex flex-wrap items-center justify-between gap-4 transition-colors duration-500 ${
+            className={`mt-8 sm:mt-10 lg:mt-16 pt-5 lg:pt-6 border-t flex items-center justify-end transition-colors duration-500 ${
               isLightScene ? 'border-[#00271E]/15' : 'border-white/15'
             }`}
           >
-            <div className="flex items-center gap-3 sm:gap-5 overflow-x-auto">
-              {ATELIER_FILM_SCENES.map((scene, idx) => {
-                const isActiveTab = idx === sceneIndex;
-                return (
-                  <button
-                    key={scene.id}
-                    type="button"
-                    onClick={() => selectScene(idx)}
-                    className={`relative text-left py-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      isActiveTab
-                        ? isLightScene
-                          ? 'text-[#00271E]'
-                          : 'text-white'
-                        : isLightScene
-                          ? 'text-[#2F3033]/65 hover:text-[#00271E]'
-                          : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <span className="font-mono text-[11px] tracking-[0.08em] uppercase">
-                      {scene.sceneLabel}
-                    </span>
-                    <span
-                      className={`absolute left-0 right-0 bottom-0 h-[2px] ${
-                        isActiveTab
-                          ? isLightScene
-                            ? 'bg-[#00271E]/20'
-                            : 'bg-white/20'
-                          : 'bg-transparent'
-                      }`}
-                    >
-                      {isActiveTab && (
-                        <span
-                          key={`progress-${sceneIndex}`}
-                          className={`block h-full w-full animate-reel-progress ${
-                            !isPlaying ? 'banner-motion-paused' : ''
-                          } ${isLightScene ? 'bg-[#00271E]' : 'bg-[#A5CFC1]'}`}
-                        />
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
             <button
               type="button"
               onClick={() => setIsPlaying((prev) => !prev)}
