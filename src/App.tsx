@@ -20,6 +20,7 @@ import {
 import { JewelryReviewPage } from './components/JewelryReviewPage';
 import { ShoppingCartPage } from './components/ShoppingCartPage';
 import { AdminDashboardPage } from './components/AdminDashboardPage';
+import { VaultSearchView } from './components/VaultSearchView';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
 import type {
@@ -101,6 +102,8 @@ function GemstoneShell() {
   const { gemstones, jewelryCollections, toast, addToCart, setCartOpen } = useStore();
 
   const [activePage, setActivePage] = useState<ActivePage>('home');
+  const [searchOriginPage, setSearchOriginPage] = useState<ActivePage>('home');
+  const [vaultSearchQuery, setVaultSearchQuery] = useState<string>('');
   const [returnSearchPage, setReturnSearchPage] = useState<ActivePage>('journal');
   const [gemTypeFilter, setGemTypeFilter] = useState<GemstoneType | 'All'>('All');
   const [gemShapeFilter, setGemShapeFilter] = useState<string>('All');
@@ -155,6 +158,26 @@ function GemstoneShell() {
     navigate(isGifts ? 'gifts' : 'jewelry');
   };
 
+  const handleToggleSearch = () => {
+    if (activePage === 'search') {
+      navigate(searchOriginPage === 'search' ? 'home' : searchOriginPage);
+      return;
+    }
+    setVaultSearchQuery('');
+    setSearchOriginPage(activePage);
+    setActivePage('search');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenSearchWithQuery = (query?: string) => {
+    setVaultSearchQuery(query ?? '');
+    if (activePage !== 'search') {
+      setSearchOriginPage(activePage);
+    }
+    setActivePage('search');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   /** Clicking ANY gemstone or diamond opens the full dedicated Product Detail Page (never a popup) */
   const handleOpenGemDetailPage = (gem: GemstoneItem) => {
     if (
@@ -163,7 +186,8 @@ function GemstoneShell() {
       activePage === 'home' ||
       activePage === 'jewelry' ||
       activePage === 'gifts' ||
-      activePage === 'bespoke'
+      activePage === 'bespoke' ||
+      activePage === 'search'
     ) {
       setReturnSearchPage(activePage);
     }
@@ -377,12 +401,25 @@ function GemstoneShell() {
         activePage={activePage}
         activeGemType={gemTypeFilter}
         onNavigate={navigate}
+        onToggleSearch={handleToggleSearch}
+        onOpenSearchWithQuery={handleOpenSearchWithQuery}
         onFilterGemstone={handleFilterGemstone}
         onFilterJewelry={handleFilterJewelry}
         onOpenSettingsKind={handleOpenSettingsKind}
       />
 
       <main className="flex-1">
+        {activePage === 'search' && (
+          <VaultSearchView
+            key={vaultSearchQuery || 'vault-search'}
+            initialQuery={vaultSearchQuery}
+            onClose={() => navigate(searchOriginPage === 'search' ? 'home' : searchOriginPage)}
+            onInspectGem={handleOpenGemDetailPage}
+            onInspectJewelry={handleOpenJewelryDetailPage}
+            onNavigate={navigate}
+          />
+        )}
+
         {activePage === 'home' && (
           <HomeView
             onNavigate={navigate}
