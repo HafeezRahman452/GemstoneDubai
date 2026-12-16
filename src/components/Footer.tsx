@@ -73,7 +73,7 @@ export function Footer({ onNavigate }: { onNavigate: (page: ActivePage) => void 
                 onClick={() => onNavigate('account')}
                 className="hover:text-[#00271E] cursor-pointer"
               >
-                Saved Designs &amp; Order Tracking
+                My Account &amp; Saved Designs
               </button>
             </li>
             <li>GIA, AGL &amp; Gübelin Certification</li>

@@ -38,7 +38,8 @@ export type ActivePage =
   | 'cart'
   | 'checkout'
   | 'auth'
-  | 'track-order';
+  | 'track-order'
+  | 'admin';
 
 interface NavbarProps {
   activePage: ActivePage;
@@ -258,14 +259,14 @@ export function Navbar({
               </button>
               <button
                 type="button"
-                onClick={() => handleNav('track-order')}
+                onClick={() => handleNav('admin')}
                 className={`transition-colors cursor-pointer whitespace-nowrap pb-0.5 border-b ${
-                  activePage === 'track-order'
+                  activePage === 'admin'
                     ? 'text-[#00271E] font-semibold border-[#00271E]'
-                    : 'border-transparent hover:text-[#00271E]'
+                    : 'border-transparent text-[#765A2B] hover:text-[#00271E]'
                 }`}
               >
-                Track Order
+                Admin
               </button>
             </div>
           </div>
@@ -581,16 +582,16 @@ export function Navbar({
                   onClick: () => handleNav('bespoke'),
                 },
                 {
-                  key: 'track-order',
-                  label: 'Track My Order',
-                  isActive: activePage === 'track-order',
-                  onClick: () => handleNav('track-order'),
-                },
-                {
                   key: 'account',
                   label: 'My Profile & Orders',
                   isActive: activePage === 'account',
                   onClick: () => handleNav('account'),
+                },
+                {
+                  key: 'admin',
+                  label: 'Admin Panel',
+                  isActive: activePage === 'admin',
+                  onClick: () => handleNav('admin'),
                 },
               ].map((item) => (
                 <button

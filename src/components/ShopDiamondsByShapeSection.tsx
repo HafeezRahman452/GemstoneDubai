@@ -160,8 +160,8 @@ export function ShopDiamondsByShapeSection({
           {/* Right Column: 5x2 Grid of 10 Crystal-Clear Loose Diamond Cuts */}
           <div className="lg:col-span-8">
             <div
-              role="radiogroup"
-              aria-label="Select diamond shape"
+              role="list"
+              aria-label="Shop diamonds by shape"
               className="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-8 sm:gap-y-10"
             >
               {DIAMOND_SHAPES.map((shape) => {
@@ -170,9 +170,13 @@ export function ShopDiamondsByShapeSection({
                   <button
                     key={shape.id}
                     type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => setSelectedId(shape.id)}
+                    onMouseEnter={() => setSelectedId(shape.id)}
+                    onFocus={() => setSelectedId(shape.id)}
+                    onClick={() => {
+                      setSelectedId(shape.id);
+                      onFilterDiamondShape('Diamond', shape.vaultShapeFilter);
+                    }}
+                    aria-label={`Preview and shop ${shape.label} diamonds`}
                     className="group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00271E] py-1.5"
                   >
                     <div className="h-[68px] sm:h-[74px] flex items-center justify-center">

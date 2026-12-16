@@ -19,6 +19,7 @@ import {
 } from './components/SettingDetailPage';
 import { JewelryReviewPage } from './components/JewelryReviewPage';
 import { ShoppingCartPage } from './components/ShoppingCartPage';
+import { AdminDashboardPage } from './components/AdminDashboardPage';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
 import type {
@@ -352,6 +353,23 @@ function GemstoneShell() {
     const matchedGem = gemstones.find((g) => g.id === design.gemstoneId) ?? gemstones[0];
     handleAddGemToSettingKind(matchedGem, 'ring');
   };
+
+  if (activePage === 'admin') {
+    return (
+      <>
+        <AdminDashboardPage onExitToStorefront={() => navigate('home')} />
+        {toast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#06291E] text-[#FBF9F4] border border-[#DFBE72]/40 px-5 py-3 text-xs font-medium tracking-[0.04em] shadow-xl rounded-lg"
+          >
+            {toast}
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9FD] text-[#2F3033]">
