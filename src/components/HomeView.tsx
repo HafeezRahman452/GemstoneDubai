@@ -15,6 +15,7 @@ import type { ActivePage } from './Navbar';
 import { ShopByGemstoneShapeSection } from './ShopByGemstoneShapeSection';
 import { HeirloomShowcaseSection } from './HeirloomShowcaseSection';
 import { ShopDiamondsByShapeSection } from './ShopDiamondsByShapeSection';
+import { BannerSparkleOverlay, type SparklePoint } from './BannerSparkleOverlay';
 
 interface HomeViewProps {
   onNavigate: (page: ActivePage) => void;
@@ -33,6 +34,8 @@ interface FilmScene {
   sceneLabel: string;
   tone: 'dark' | 'light';
   objectPosition: string;
+  originClass: string;
+  sparkles: SparklePoint[];
 }
 
 const ATELIER_FILM_SCENES: FilmScene[] = [
@@ -47,6 +50,13 @@ const ATELIER_FILM_SCENES: FilmScene[] = [
     sceneLabel: '01 · Emeralds',
     tone: 'dark',
     objectPosition: 'object-center',
+    originClass: 'origin-[68%_48%]',
+    sparkles: [
+      { id: 'em-1', posClass: 'left-[64%] top-[34%]', sizeClass: 'w-7 h-7 sm:w-9 sm:h-9', timingClass: '[animation-duration:3.1s] [animation-delay:0.2s]', tint: 'emerald' },
+      { id: 'em-2', posClass: 'left-[75%] top-[44%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.7s] [animation-delay:1.1s]', tint: 'white' },
+      { id: 'em-3', posClass: 'left-[58%] top-[55%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:2.9s] [animation-delay:1.9s]', tint: 'white' },
+      { id: 'em-4', posClass: 'left-[71%] top-[62%]', sizeClass: 'w-4 h-4 sm:w-6 sm:h-6', timingClass: '[animation-duration:4.1s] [animation-delay:0.7s]', tint: 'emerald' },
+    ],
   },
   {
     id: 'sapphires',
@@ -59,6 +69,13 @@ const ATELIER_FILM_SCENES: FilmScene[] = [
     sceneLabel: '02 · Sapphires',
     tone: 'dark',
     objectPosition: 'object-center',
+    originClass: 'origin-[66%_50%]',
+    sparkles: [
+      { id: 'sp-1', posClass: 'left-[62%] top-[36%]', sizeClass: 'w-7 h-7 sm:w-9 sm:h-9', timingClass: '[animation-duration:3.2s] [animation-delay:0.3s]', tint: 'ice' },
+      { id: 'sp-2', posClass: 'left-[73%] top-[48%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:2.8s] [animation-delay:1.4s]', tint: 'white' },
+      { id: 'sp-3', posClass: 'left-[66%] top-[60%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.9s] [animation-delay:0.8s]', tint: 'ice' },
+      { id: 'sp-4', posClass: 'left-[79%] top-[33%]', sizeClass: 'w-4 h-4 sm:w-5 sm:h-5', timingClass: '[animation-duration:3.5s] [animation-delay:2.1s]', tint: 'white' },
+    ],
   },
   {
     id: 'rubies',
@@ -71,6 +88,13 @@ const ATELIER_FILM_SCENES: FilmScene[] = [
     sceneLabel: '03 · Rubies',
     tone: 'dark',
     objectPosition: 'object-center',
+    originClass: 'origin-[68%_50%]',
+    sparkles: [
+      { id: 'rb-1', posClass: 'left-[65%] top-[37%]', sizeClass: 'w-7 h-7 sm:w-9 sm:h-9', timingClass: '[animation-duration:3.0s] [animation-delay:0.2s]', tint: 'champagne' },
+      { id: 'rb-2', posClass: 'left-[74%] top-[51%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:3.6s] [animation-delay:1.3s]', tint: 'white' },
+      { id: 'rb-3', posClass: 'left-[59%] top-[54%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:2.9s] [animation-delay:2.0s]', tint: 'white' },
+      { id: 'rb-4', posClass: 'left-[70%] top-[64%]', sizeClass: 'w-4 h-4 sm:w-6 sm:h-6', timingClass: '[animation-duration:4.0s] [animation-delay:0.9s]', tint: 'champagne' },
+    ],
   },
   {
     id: 'bespoke-rings',
@@ -83,6 +107,12 @@ const ATELIER_FILM_SCENES: FilmScene[] = [
     sceneLabel: '04 · Bespoke Rings',
     tone: 'light',
     objectPosition: 'object-[68%_center] lg:object-[62%_center]',
+    originClass: 'origin-[70%_50%]',
+    sparkles: [
+      { id: 'br-1', posClass: 'left-[66%] top-[38%]', sizeClass: 'w-7 h-7 sm:w-9 sm:h-9', timingClass: '[animation-duration:3.3s] [animation-delay:0.4s]', tint: 'champagne' },
+      { id: 'br-2', posClass: 'left-[76%] top-[49%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:2.8s] [animation-delay:1.5s]', tint: 'white' },
+      { id: 'br-3', posClass: 'left-[62%] top-[58%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.8s] [animation-delay:0.9s]', tint: 'white' },
+    ],
   },
   {
     id: 'atelier-craft',
@@ -95,7 +125,19 @@ const ATELIER_FILM_SCENES: FilmScene[] = [
     sceneLabel: '05 · Atelier Craft',
     tone: 'light',
     objectPosition: 'object-[62%_60%] lg:object-[58%_58%]',
+    originClass: 'origin-[66%_55%]',
+    sparkles: [
+      { id: 'ac-1', posClass: 'left-[64%] top-[44%]', sizeClass: 'w-7 h-7 sm:w-9 sm:h-9', timingClass: '[animation-duration:3.4s] [animation-delay:0.3s]', tint: 'white' },
+      { id: 'ac-2', posClass: 'left-[75%] top-[56%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:3.0s] [animation-delay:1.4s]', tint: 'champagne' },
+      { id: 'ac-3', posClass: 'left-[58%] top-[64%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.9s] [animation-delay:2.1s]', tint: 'white' },
+    ],
   },
+];
+
+const ATELIER_SPLIT_SPARKLES: SparklePoint[] = [
+  { id: 'split-1', posClass: 'left-[38%] top-[42%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:3.4s] [animation-delay:0.4s]', tint: 'white' },
+  { id: 'split-2', posClass: 'left-[64%] top-[56%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:4.1s] [animation-delay:1.6s]', tint: 'champagne' },
+  { id: 'split-3', posClass: 'left-[52%] top-[30%]', sizeClass: 'w-4 h-4 sm:w-6 sm:h-6', timingClass: '[animation-duration:3.1s] [animation-delay:2.4s]', tint: 'white' },
 ];
 
 export function HomeView({
@@ -108,13 +150,25 @@ export function HomeView({
   const featuredGems = gemstones.filter((g) => g.featured).slice(0, 6);
 
   const [sceneIndex, setSceneIndex] = useState(0);
+  const [prevSceneIndex, setPrevSceneIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
+
+  const selectScene = (nextIdx: number) => {
+    setSceneIndex((curr) => {
+      if (curr === nextIdx) return curr;
+      setPrevSceneIndex(curr);
+      return nextIdx;
+    });
+  };
 
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
-      setSceneIndex((prev) => (prev + 1) % ATELIER_FILM_SCENES.length);
-    }, 5200);
+      setSceneIndex((prev) => {
+        setPrevSceneIndex(prev);
+        return (prev + 1) % ATELIER_FILM_SCENES.length;
+      });
+    }, 5800);
     return () => window.clearInterval(timer);
   }, [isPlaying]);
 
@@ -129,15 +183,16 @@ export function HomeView({
           isLightScene ? 'bg-[#F3EFE9] text-[#00271E]' : 'bg-[#040A08] text-white'
         }`}
       >
-        {/* Crystal-Clear Crossfading Studio Frames */}
+        {/* Crystal-Clear Crossfading Studio Frames with Smooth Dolly-In Approach & Facet Sparkles */}
         {ATELIER_FILM_SCENES.map((scene, idx) => {
           const isCurrent = idx === sceneIndex;
+          const isExiting = idx === prevSceneIndex;
           const sceneLight = scene.tone === 'light';
           return (
             <div
               key={scene.id}
               aria-hidden={!isCurrent}
-              className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+              className={`absolute inset-0 overflow-hidden transition-opacity duration-1000 ease-out ${
                 isCurrent ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
               }`}
             >
@@ -146,17 +201,30 @@ export function HomeView({
                 alt={scene.title}
                 referrerPolicy="no-referrer"
                 decoding="sync"
-                className={`w-full h-full object-cover ${scene.objectPosition} contrast-[1.03] saturate-[1.05]`}
+                className={`w-full h-full object-cover ${scene.objectPosition} ${scene.originClass} contrast-[1.03] saturate-[1.05] ${
+                  isCurrent || isExiting ? 'animate-banner-approach' : ''
+                } ${!isPlaying ? 'banner-motion-paused' : ''}`}
               />
+
+              {/* Optical Diamond/Gemstone Sparkle Glints & Soft Studio Spotlight Sweep */}
+              {isCurrent && (
+                <BannerSparkleOverlay
+                  points={scene.sparkles}
+                  paused={!isPlaying}
+                  tone={scene.tone}
+                  showSweep
+                />
+              )}
+
               {/* Localized left-side text scrim only—leaves the gemstone & jewelry subject 100% untouched and crystal-clear */}
               {sceneLight ? (
-                <div className="absolute inset-y-0 left-0 w-full lg:w-[54%] bg-gradient-to-r from-[#FAF9FD]/95 via-[#FAF9FD]/75 via-60% to-transparent" />
+                <div className="absolute inset-y-0 left-0 z-[3] w-full lg:w-[54%] bg-gradient-to-r from-[#FAF9FD]/95 via-[#FAF9FD]/75 via-60% to-transparent" />
               ) : (
-                <div className="absolute inset-y-0 left-0 w-full lg:w-[46%] bg-gradient-to-r from-[#040A08]/65 via-[#040A08]/25 via-60% to-transparent" />
+                <div className="absolute inset-y-0 left-0 z-[3] w-full lg:w-[46%] bg-gradient-to-r from-[#040A08]/65 via-[#040A08]/25 via-60% to-transparent" />
               )}
               {/* Minimal bottom edge gradient strictly behind the reel scene switcher */}
               <div
-                className={`absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t ${
+                className={`absolute inset-x-0 bottom-0 z-[3] h-24 bg-gradient-to-t ${
                   sceneLight ? 'from-[#FAF9FD]/85 via-[#FAF9FD]/35 to-transparent' : 'from-[#040A08]/65 to-transparent'
                 }`}
               />
@@ -222,26 +290,47 @@ export function HomeView({
             }`}
           >
             <div className="flex items-center gap-3 sm:gap-5 overflow-x-auto">
-              {ATELIER_FILM_SCENES.map((scene, idx) => (
-                <button
-                  key={scene.id}
-                  type="button"
-                  onClick={() => setSceneIndex(idx)}
-                  className={`text-left py-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2 ${
-                    idx === sceneIndex
-                      ? isLightScene
-                        ? 'text-[#00271E] border-[#00271E]'
-                        : 'text-white border-[#A5CFC1]'
-                      : isLightScene
-                        ? 'text-[#2F3033]/65 border-transparent hover:text-[#00271E]'
-                        : 'text-white/60 border-transparent hover:text-white'
-                  }`}
-                >
-                  <span className="font-mono text-[11px] tracking-[0.08em] uppercase">
-                    {scene.sceneLabel}
-                  </span>
-                </button>
-              ))}
+              {ATELIER_FILM_SCENES.map((scene, idx) => {
+                const isActiveTab = idx === sceneIndex;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    onClick={() => selectScene(idx)}
+                    className={`relative text-left py-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      isActiveTab
+                        ? isLightScene
+                          ? 'text-[#00271E]'
+                          : 'text-white'
+                        : isLightScene
+                          ? 'text-[#2F3033]/65 hover:text-[#00271E]'
+                          : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    <span className="font-mono text-[11px] tracking-[0.08em] uppercase">
+                      {scene.sceneLabel}
+                    </span>
+                    <span
+                      className={`absolute left-0 right-0 bottom-0 h-[2px] ${
+                        isActiveTab
+                          ? isLightScene
+                            ? 'bg-[#00271E]/20'
+                            : 'bg-white/20'
+                          : 'bg-transparent'
+                      }`}
+                    >
+                      {isActiveTab && (
+                        <span
+                          key={`progress-${sceneIndex}`}
+                          className={`block h-full w-full animate-reel-progress ${
+                            !isPlaying ? 'banner-motion-paused' : ''
+                          } ${isLightScene ? 'bg-[#00271E]' : 'bg-[#A5CFC1]'}`}
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <button
@@ -413,12 +502,17 @@ export function HomeView({
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
           <div className="lg:col-span-6">
-            <div className="h-full min-h-[300px] sm:min-h-[400px] overflow-hidden bg-[#EFEDF1] border border-[#DEDCE2]">
+            <div className="relative h-full min-h-[300px] sm:min-h-[400px] overflow-hidden bg-[#EFEDF1] border border-[#DEDCE2]">
               <ResilientImage
                 src={ATELIER_IMAGE}
                 alt="Hand-crafted emerald-cut diamond ring, sapphire pendant necklace, and jeweler sketches on travertine"
                 fallbackTitle="Bespoke Atelier Craftsmanship"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover origin-center animate-banner-breath"
+              />
+              <BannerSparkleOverlay
+                points={ATELIER_SPLIT_SPARKLES}
+                tone="light"
+                showSweep
               />
             </div>
           </div>

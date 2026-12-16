@@ -6,6 +6,25 @@ import emeraldModelImg from '../assets/images/heirloom_modest_emerald_1797328440
 import type { GemstoneItem, GemstoneType } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import type { ActivePage } from './Navbar';
+import { BannerSparkleOverlay, type SparklePoint } from './BannerSparkleOverlay';
+
+const HEIRLOOM_SPARKLES: Record<'sapphire' | 'ruby' | 'emerald', SparklePoint[]> = {
+  sapphire: [
+    { id: 'hs-1', posClass: 'left-[48%] top-[54%]', sizeClass: 'w-6 h-6 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.2s] [animation-delay:0.3s]', tint: 'ice' },
+    { id: 'hs-2', posClass: 'left-[57%] top-[48%]', sizeClass: 'w-5 h-5', timingClass: '[animation-duration:3.8s] [animation-delay:1.5s]', tint: 'white' },
+    { id: 'hs-3', posClass: 'left-[44%] top-[61%]', sizeClass: 'w-4 h-4', timingClass: '[animation-duration:2.9s] [animation-delay:2.1s]', tint: 'white' },
+  ],
+  ruby: [
+    { id: 'hr-1', posClass: 'left-[49%] top-[53%]', sizeClass: 'w-6 h-6 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.1s] [animation-delay:0.2s]', tint: 'champagne' },
+    { id: 'hr-2', posClass: 'left-[56%] top-[47%]', sizeClass: 'w-5 h-5', timingClass: '[animation-duration:3.7s] [animation-delay:1.4s]', tint: 'white' },
+    { id: 'hr-3', posClass: 'left-[43%] top-[60%]', sizeClass: 'w-4 h-4', timingClass: '[animation-duration:3.0s] [animation-delay:2.2s]', tint: 'champagne' },
+  ],
+  emerald: [
+    { id: 'he-1', posClass: 'left-[50%] top-[54%]', sizeClass: 'w-6 h-6 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.3s] [animation-delay:0.4s]', tint: 'emerald' },
+    { id: 'he-2', posClass: 'left-[58%] top-[49%]', sizeClass: 'w-5 h-5', timingClass: '[animation-duration:3.9s] [animation-delay:1.6s]', tint: 'white' },
+    { id: 'he-3', posClass: 'left-[45%] top-[60%]', sizeClass: 'w-4 h-4', timingClass: '[animation-duration:2.9s] [animation-delay:2.3s]', tint: 'white' },
+  ],
+};
 
 interface HeirloomShowcaseSectionProps {
   onNavigate: (page: ActivePage) => void;
@@ -174,12 +193,19 @@ export function HeirloomShowcaseSection({
                     aria-hidden={!isCurrent}
                     referrerPolicy="no-referrer"
                     decoding="sync"
-                    className={`absolute inset-0 w-full h-full object-cover object-top contrast-[1.02] saturate-[1.04] transition-opacity duration-500 ease-out ${
-                      isCurrent ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
+                    className={`absolute inset-0 w-full h-full object-cover object-top origin-[50%_45%] contrast-[1.02] saturate-[1.04] transition-opacity duration-700 ease-out ${
+                      isCurrent ? 'opacity-100 z-[1] animate-banner-breath' : 'opacity-0 z-0 pointer-events-none'
                     }`}
                   />
                 );
               })}
+
+              {/* Delicate Gemstone Facet Sparkle Glints & Soft Sheen */}
+              <BannerSparkleOverlay
+                points={HEIRLOOM_SPARKLES[activeKey]}
+                tone="dark"
+                showSweep
+              />
 
               {/* Subtle bottom gradient behind floating stone capsule */}
               <div

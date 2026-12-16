@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ChevronDown,
   Globe,
@@ -17,6 +17,7 @@ import {
   GemstonesMegaMenu,
   GiftsMegaMenu,
   JewelryMegaMenu,
+  preloadMegaMenuImages,
   type MegaMenuActions,
 } from './MegaMenus';
 
@@ -111,6 +112,10 @@ export function Navbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [currencyOpen, setCurrencyOpen] = useState(false);
+
+  useEffect(() => {
+    preloadMegaMenuImages();
+  }, []);
 
   const bagCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -381,9 +386,9 @@ export function Navbar({
               <button
                 key={item.key}
                 type="button"
-                onMouseEnter={() => setOpenMenu(item.key)}
+                onPointerEnter={() => setOpenMenu(item.key)}
                 onClick={item.onClick}
-                className={`inline-flex items-center gap-1.5 h-full text-[11px] font-medium tracking-[0.12em] uppercase transition-colors cursor-pointer whitespace-nowrap border-b-2 ${
+                className={`inline-flex items-center gap-1.5 h-full text-[11px] font-medium tracking-[0.12em] uppercase cursor-pointer whitespace-nowrap border-b-2 ${
                   openMenu === item.key || item.isActive
                     ? 'text-[#00271E] border-[#00271E]'
                     : 'text-[#2F3033] border-transparent hover:text-[#00271E]'
@@ -434,40 +439,41 @@ export function Navbar({
           </div>
         )}
 
-        {/* Desktop Editorial Mega-Menus */}
-        {openMenu && (
-          <div className="hidden lg:block absolute left-0 right-0 bg-white border-b border-[#DEDCE2] shadow-[0_24px_48px_rgba(0,39,30,0.08)]">
-            {(() => {
-              const actions: MegaMenuActions = {
-                onNavigate: handleNav,
-                onFilterGemstone: handleGemPick,
-                onFilterJewelry: (category) => handleJewelryPick(category, false),
-                onFilterGifts: (category) => handleJewelryPick(category, true),
-                onOpenSettingsKind: handleSettingsKind,
-                onOpenJournal: () => handleNav('journal'),
-              };
+        {/* Desktop Editorial Mega-Menus (pre-mounted & GPU-warmed for 0ms instant cursor-tracking switches) */}
+        {(() => {
+          const actions: MegaMenuActions = {
+            onNavigate: handleNav,
+            onFilterGemstone: handleGemPick,
+            onFilterJewelry: (category) => handleJewelryPick(category, false),
+            onFilterGifts: (category) => handleJewelryPick(category, true),
+            onOpenSettingsKind: handleSettingsKind,
+            onOpenJournal: () => handleNav('journal'),
+          };
 
-              if (openMenu === 'engagement') {
-                return <EngagementBridalMegaMenu actions={actions} />;
-              }
-              if (openMenu === 'gemstones') {
-                return <GemstonesMegaMenu actions={actions} />;
-              }
-              if (openMenu === 'diamonds') {
-                return <DiamondsMegaMenu actions={actions} />;
-              }
-              if (openMenu === 'jewelry') {
-                return <JewelryMegaMenu actions={actions} />;
-              }
-              if (openMenu === 'gifts') {
-                return <GiftsMegaMenu actions={actions} />;
-              }
-
-              return (
+          return (
+            <div
+              aria-hidden={!openMenu}
+              className={`hidden ${
+                openMenu ? 'lg:block' : 'lg:hidden'
+              } absolute left-0 right-0 bg-white border-b border-[#DEDCE2] shadow-[0_24px_48px_rgba(0,39,30,0.08)]`}
+            >
+              <div className={openMenu === 'engagement' ? 'block' : 'hidden'}>
+                <EngagementBridalMegaMenu actions={actions} />
+              </div>
+              <div className={openMenu === 'gemstones' ? 'block' : 'hidden'}>
+                <GemstonesMegaMenu actions={actions} />
+              </div>
+              <div className={openMenu === 'diamonds' ? 'block' : 'hidden'}>
+                <DiamondsMegaMenu actions={actions} />
+              </div>
+              <div className={openMenu === 'jewelry' ? 'block' : 'hidden'}>
+                <JewelryMegaMenu actions={actions} />
+              </div>
+              <div className={openMenu === 'gifts' ? 'block' : 'hidden'}>
+                <GiftsMegaMenu actions={actions} />
+              </div>
+              <div className={openMenu === 'bespoke' ? 'block' : 'hidden'}>
                 <div className="max-w-[1280px] mx-auto px-8 py-8 grid grid-cols-12 gap-8">
-
-                  {openMenu === 'bespoke' && (
-                    <>
                       <div className="col-span-6 border-r border-[#DEDCE2] pr-6">
                         <p className="text-[11px] font-bold tracking-[0.1em] uppercase text-[#765A2B] mb-4">
                           Bespoke Atelier Services
@@ -520,13 +526,11 @@ export function Navbar({
                           Request Private Appointment
                         </button>
                       </div>
-                    </>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-        )}
+                    </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Mobile Responsive Navigation Drawer */}
         {mobileOpen && (
