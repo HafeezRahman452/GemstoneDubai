@@ -35,6 +35,7 @@ interface FilmScene {
   tone: 'dark' | 'light';
   objectPosition: string;
   originClass: string;
+  frameShiftClass?: string;
   sparkles: SparklePoint[];
 }
 
@@ -106,12 +107,13 @@ const ATELIER_FILM_SCENES: FilmScene[] = [
     gemType: 'All',
     sceneLabel: '04 · Bespoke Rings',
     tone: 'light',
-    objectPosition: 'object-[68%_center] lg:object-[62%_center]',
-    originClass: 'origin-[70%_50%]',
+    objectPosition: 'object-center',
+    originClass: 'origin-[50%_48%]',
+    frameShiftClass: 'lg:translate-x-[18%]',
     sparkles: [
-      { id: 'br-1', posClass: 'left-[66%] top-[38%]', sizeClass: 'w-7 h-7 sm:w-9 sm:h-9', timingClass: '[animation-duration:3.3s] [animation-delay:0.4s]', tint: 'champagne' },
-      { id: 'br-2', posClass: 'left-[76%] top-[49%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:2.8s] [animation-delay:1.5s]', tint: 'white' },
-      { id: 'br-3', posClass: 'left-[62%] top-[58%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.8s] [animation-delay:0.9s]', tint: 'white' },
+      { id: 'br-1', posClass: 'left-[47%] top-[36%]', sizeClass: 'w-7 h-7 sm:w-9 sm:h-9', timingClass: '[animation-duration:3.3s] [animation-delay:0.4s]', tint: 'champagne' },
+      { id: 'br-2', posClass: 'left-[55%] top-[48%]', sizeClass: 'w-6 h-6 sm:w-8 sm:h-8', timingClass: '[animation-duration:2.8s] [animation-delay:1.5s]', tint: 'white' },
+      { id: 'br-3', posClass: 'left-[44%] top-[56%]', sizeClass: 'w-5 h-5 sm:w-7 sm:h-7', timingClass: '[animation-duration:3.8s] [animation-delay:0.9s]', tint: 'white' },
     ],
   },
   {
@@ -173,14 +175,14 @@ export function HomeView({
       <section
         className={`relative overflow-hidden flex flex-col lg:block lg:min-h-[620px] transition-colors duration-700 ${
           isLightScene
-            ? 'bg-[#F3EFE9] text-[#00271E]'
+            ? 'bg-[#EFECE6] text-[#00271E]'
             : 'bg-[#06291E] lg:bg-[#040A08] text-white'
         }`}
       >
         {/* Top Unobstructed Image Stage on Mobile/Tablet (< lg), Full-Bleed Background on Desktop (lg+) */}
         <div
           className={`relative w-full h-[270px] sm:h-[360px] md:h-[420px] lg:h-auto lg:static overflow-hidden shrink-0 ${
-            isLightScene ? 'bg-[#F3EFE9]' : 'bg-[#040A08]'
+            isLightScene ? 'bg-[#EFECE6]' : 'bg-[#040A08]'
           }`}
         >
           {/* Crystal-Clear Crossfading Studio Frames with Smooth Dolly-In Approach & Facet Sparkles */}
@@ -193,39 +195,43 @@ export function HomeView({
                 key={scene.id}
                 aria-hidden={!isCurrent}
                 className={`absolute inset-0 overflow-hidden transition-opacity duration-1000 ease-out ${
+                  sceneLight ? 'bg-[#EFECE6]' : 'bg-[#040A08]'
+                } ${
                   isCurrent ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
                 }`}
               >
-                <img
-                  src={scene.imageUrl}
-                  alt={scene.title}
-                  referrerPolicy="no-referrer"
-                  decoding="sync"
-                  className={`w-full h-full object-cover ${scene.objectPosition} ${scene.originClass} contrast-[1.03] saturate-[1.05] ${
-                    isCurrent || isExiting ? 'animate-banner-approach' : ''
-                  } ${!isPlaying ? 'banner-motion-paused' : ''}`}
-                />
-
-                {/* Optical Diamond/Gemstone Sparkle Glints & Soft Studio Spotlight Sweep */}
-                {isCurrent && (
-                  <BannerSparkleOverlay
-                    points={scene.sparkles}
-                    paused={!isPlaying}
-                    tone={scene.tone}
-                    showSweep
+                <div className={`absolute inset-0 ${scene.frameShiftClass ?? ''}`}>
+                  <img
+                    src={scene.imageUrl}
+                    alt={scene.title}
+                    referrerPolicy="no-referrer"
+                    decoding="sync"
+                    className={`w-full h-full object-cover ${scene.objectPosition} ${scene.originClass} contrast-[1.03] saturate-[1.05] ${
+                      isCurrent || isExiting ? 'animate-banner-approach' : ''
+                    } ${!isPlaying ? 'banner-motion-paused' : ''}`}
                   />
-                )}
 
-                {/* Desktop-only left-side text scrim—leaves mobile image 100% crisp and desktop gemstone subject untouched */}
+                  {/* Optical Diamond/Gemstone Sparkle Glints & Soft Studio Spotlight Sweep */}
+                  {isCurrent && (
+                    <BannerSparkleOverlay
+                      points={scene.sparkles}
+                      paused={!isPlaying}
+                      tone={scene.tone}
+                      showSweep
+                    />
+                  )}
+                </div>
+
+                {/* Desktop-only left-side text scrim—blends seamlessly over shifted light frames while keeping gemstone subject crystal-clear */}
                 {sceneLight ? (
-                  <div className="hidden lg:block absolute inset-y-0 left-0 z-[3] w-[54%] bg-gradient-to-r from-[#FAF9FD]/95 via-[#FAF9FD]/75 via-60% to-transparent" />
+                  <div className="hidden lg:block absolute inset-y-0 left-0 z-[3] w-[56%] bg-gradient-to-r from-[#EFECE6] from-[38%] via-[#EFECE6]/85 via-[62%] to-transparent" />
                 ) : (
                   <div className="hidden lg:block absolute inset-y-0 left-0 z-[3] w-[46%] bg-gradient-to-r from-[#040A08]/65 via-[#040A08]/25 via-60% to-transparent" />
                 )}
-                {/* Desktop-only minimal bottom edge gradient strictly behind the reel scene switcher */}
+                {/* Desktop-only minimal bottom edge gradient strictly behind the Atelier Film control */}
                 <div
                   className={`hidden lg:block absolute inset-x-0 bottom-0 z-[3] h-24 bg-gradient-to-t ${
-                    sceneLight ? 'from-[#FAF9FD]/85 via-[#FAF9FD]/35 to-transparent' : 'from-[#040A08]/65 to-transparent'
+                    sceneLight ? 'from-[#EFECE6]/85 via-[#EFECE6]/35 to-transparent' : 'from-[#040A08]/65 to-transparent'
                   }`}
                 />
               </div>
